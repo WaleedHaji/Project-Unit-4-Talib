@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    Learning Levels
+{% endblock %}
+
+{% block content %}
+
+<h1>Choose Your Learning Level</h1>
+
+<p>
+    Select the learning level that best describes
+    your current knowledge.
+</p>
+
+<div class="learning-levels">
+
+    {% for level in levels %}
+
+        <div class="level-card">
+
+            <h2>{{ level.name }}</h2>
+
+            <p>{{ level.description }}</p>
+
+            <p>
+                Level {{ level.sequence }}
+            </p>
+
+            <button type="button">
+                Explore Level
+            </button>
+
+        </div>
+
+    {% empty %}
+
+        <p>No learning levels are currently available.</p>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}

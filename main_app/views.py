@@ -1,0 +1,166 @@
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
+from django.shortcuts import redirect, render
+from .forms import ProfileForm
+from django.core.mail import EmailMessage
+from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
+from django.urls import reverse
+from django.conf import settings 
+from django.contrib.auth.models import User
+from .models import LearningLevel
+
+
+def home(request):
+    return render(request, 'home.html')
+
+
+def signup(request):
+    if request.user.is_authenticated:
+        return redirect('/dashboard')
+
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('complete_profile')
+    else:
+        form = UserCreationForm()
+
+    return render(request, 'registration/signup.html', {'form': form})
+
+@login_required
+def complete_profile(request):
+    profile = request.user.profile
+
+    if profile.is_complete:
+        return redirect('/dashboard')
+
+    if request.method == 'POST':
+        form = ProfileForm(
+            request.POST,
+            request.FILES,
+            instance = profile
+        )
+
+        if form.is_valid():
+            form.save()
+
+            profile.is_complete = True
+            profile.email_verified = False
+            profile.save()
+
+            send_verification_email(request.user)
+
+            return redirect('email_verification_sent')
+    else:
+        form = ProfileForm(
+            instance = profile,
+            initial = {
+                'first_name': request.user.first_name,
+                'last_name': request.user.last_name,
+                'email': request.user.email
+            }
+        )
+
+    
+    return render(request, 'complete_profile.html', {'form': form})
+
+@login_required
+def dashboard(request):
+    return render(request, 'dashboard.html')
+
+
+
+def verify_email(request, token):
+    signer = TimestampSigner()
+
+    try:
+        user_id = signer.unsign(
+            token,
+            max_age=60 * 60 * 24
+        )
+
+        print("TOKEN VALID!")
+        print("USER ID:", user_id)
+
+        user = User.objects.get(pk=user_id)
+
+        profile = user.profile
+        profile.email_verified = True
+        profile.save()
+
+        profile.refresh_from_db()
+        print("EMAIL VERIFIED AFTER SAVING:", profile.email_verified)
+
+        return render(request, 'email_verified.html')
+
+    except SignatureExpired:
+        print("ERROR: TOKEN EXPIRED")
+
+    except BadSignature:
+        print("ERROR: INVALID TOKEN SIGNATURE")
+
+    except User.DoesNotExist:
+        print("ERROR: USER DOES NOT EXIST")
+
+    return render(request, 'email_verification_failed.html')
+
+
+
+def send_verification_email(user):
+    signer = TimestampSigner()
+
+    token = signer.sign(user.pk)
+
+    verification_url = (
+        f"http://127.0.0.1:8000"
+        f"{reverse('verify_email', kwargs={'token': token})}"
+    )
+
+    print("VERIFICATION URL:", verification_url)
+
+    message = (
+        f"Salam {user.first_name},\n\n"
+        f"Please click the link below to verify your email:\n\n"
+        f"{verification_url}\n\n"
+        f"If you did not create this account, ignore this email."
+    )
+
+    email = EmailMessage(
+        subject='Verify your email address',
+        body=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[user.email],
+    )
+
+    email.content_subtype = 'plain'
+    email.send()
+
+
+@login_required
+def email_verification_sent(request):
+    return render(request, 'email_verification_sent.html')
+
+@login_required
+def email_verification_required(request):
+    return render(request, 'email_verification_required.html')
+
+
+# ---------------------------------------------------------------
+# Learning Levels
+
+def learning_levels(request):
+    levels = LearningLevel.objects.filter(is_active=True)
+
+    print("Levels retrieved:", levels.count())
+    print("Levels:", list(levels))
+
+    context = {'levels': levels}
+
+    return render(
+        request,
+        'learning_levels.html',
+        context
+    )

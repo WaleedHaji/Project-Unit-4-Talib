@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+
+    <div class="container text-center">
+        <h1>Email verified successfully!</h1>
+
+        <p>Your email address has been verified.</p>
+
+        <p>You will be redirected to your dashboard in 4 seconds...</p>
+    </div>
+
+    <meta http-equiv="refresh" content="4;url={% url 'dashboard' %}">
+
+{% endblock %}
