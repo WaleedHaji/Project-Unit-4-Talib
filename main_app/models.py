@@ -102,3 +102,38 @@ class LearningLevel(models.Model):
 
     def __str__(self):
         return self.name
+
+# -----------------------------------------------
+
+class Programme(models.Model):
+    learning_level = models.ForeignKey(
+        LearningLevel,
+        on_delete = models.PROTECT,
+        related_name = 'programmes'
+    )
+
+    name = models.CharField(max_length=100)
+
+    description = models.TextField()
+
+    sequence = models.PositiveIntegerField()
+
+    is_active = models.BooleanField(default = True)
+
+    create_at = models.DateTimeField(auto_now_add = True)
+
+    updated_at = models.DateTimeField(auto_now = True)
+
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['learning_level', 'sequence'],
+                name='unique_programme_sequence_per_level'
+            )
+        ]
+
+    def __str__(self):
+        return self.name
