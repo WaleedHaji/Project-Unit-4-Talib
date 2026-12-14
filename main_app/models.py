@@ -137,3 +137,30 @@ class Programme(models.Model):
 
     def __str__(self):
         return self.name
+
+# -----------------------------------------------
+
+class ProgrammePrerequisite(models.Model):
+
+    programme = models.ForeignKey(
+        Programme,
+        on_delete = models.CASCADE,
+        related_name = 'prerequisites'
+    )
+
+    prerequisite_programme = models.ForeignKey(
+        Programme,
+        on_delete = models.CASCADE,
+        related_name = 'required_for'
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields = ['programme', 'prerequisite_programme'],
+                name = 'unique_programme_prerequisite'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.prerequisite_programme} required for {self.programme}'
