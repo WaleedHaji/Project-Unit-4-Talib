@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from datetime import date
 from django_countries.fields import CountryField
 
-
+# Profile
 class Profile(models.Model):
 
     GENDER_CHOICES = [
@@ -86,14 +86,15 @@ class Profile(models.Model):
 
 
 # -----------------------------------------------
+# Learning Level
 
 class LearningLevel(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField (max_length = 100, unique = True)
     description = models.TextField()
-    sequence = models.PositiveIntegerField(unique=True)
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    sequence = models.PositiveIntegerField (unique = True)
+    is_active = models.BooleanField (default = True)
+    created_at = models.DateTimeField (auto_now_add = True)
+    updated_at = models.DateTimeField (auto_now = True)
 
     class Meta:
         ordering = ['sequence']
@@ -104,6 +105,7 @@ class LearningLevel(models.Model):
         return self.name
 
 # -----------------------------------------------
+# Programmes
 
 class Programme(models.Model):
     learning_level = models.ForeignKey(
@@ -112,17 +114,17 @@ class Programme(models.Model):
         related_name = 'programmes'
     )
 
-    name = models.CharField(max_length=100)
+    name = models.CharField (max_length=100)
 
     description = models.TextField()
 
     sequence = models.PositiveIntegerField()
 
-    is_active = models.BooleanField(default = True)
+    is_active = models.BooleanField (default = True)
 
-    create_at = models.DateTimeField(auto_now_add = True)
+    create_at = models.DateTimeField (auto_now_add = True)
 
-    updated_at = models.DateTimeField(auto_now = True)
+    updated_at = models.DateTimeField (auto_now = True)
 
 
     class Meta:
@@ -139,6 +141,7 @@ class Programme(models.Model):
         return self.name
 
 # -----------------------------------------------
+# Programme Prerequisites
 
 class ProgrammePrerequisite(models.Model):
 
@@ -164,3 +167,113 @@ class ProgrammePrerequisite(models.Model):
 
     def __str__(self):
         return f'{self.prerequisite_programme} required for {self.programme}'
+    
+# -----------------------------------------------
+# Subjects
+
+class Subject(models.Model):
+
+    programme = models.ForeignKey(
+        Programme,
+        on_delete = models.CASCADE,
+        related_name = 'subjects'
+    )
+
+    name = models.CharField (max_length = 200)
+
+    description = models.TextField (blank = True)
+
+    sequence = models.PositiveIntegerField()
+
+    is_required = models.BooleanField (default = True)
+
+    is_active = models.BooleanField (default = True)
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields = ['programme', 'sequence'],
+                name = 'unique_subject_sequence_per_programme'
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+# -----------------------------------------------
+# Modules
+
+class Module(models.Model):
+
+    subject = models.ForeignKey(
+        Subject,
+        on_delete = models.CASCADE,
+        related_name = 'modules'
+    )
+
+    name = models.CharField (max_length = 200)
+
+    description = models.TextField (blank = True)
+
+    sequence = models.PositiveIntegerField()
+
+    is_required = models.BooleanField (default = True)
+
+    is_active = models.BooleanField (default = True)
+
+    class Meta:
+
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint (
+                fields = ['subject', 'sequence'],
+                name = 'unique_module_sequence_per_subject'
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+# -----------------------------------------------
+# Lessons
+
+class Lesson(models.Model):
+
+    module = models.ForeignKey(
+        Module,
+        on_delete=models.CASCADE,
+        related_name='lessons'
+    )
+
+    name = models.CharField(max_length=200)
+
+    description = models.TextField(blank=True)
+
+    content = models.TextField(blank=True)
+
+    sequence = models.PositiveIntegerField()
+
+    is_required = models.BooleanField(default=True)
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['module', 'sequence'],
+                name='unique_lesson_sequence_per_module'
+            )
+        ]
+
+    def __str__(self):
+        return self.name
