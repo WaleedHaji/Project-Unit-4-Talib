@@ -277,3 +277,79 @@ class Lesson(models.Model):
 
     def __str__(self):
         return self.name
+
+# -----------------------------------------------
+# Assessments
+
+class Assessment(models.Model):
+
+    PURPOSE_CHOICES = [
+        ('STANDARD', 'Standard Assessment'),
+        ('PLACEMENT', 'Placement Assessment'),
+        ('PROMOTION', 'Promotion Assessment'),
+    ]
+
+    name = models.CharField(max_length=200)
+
+    module = models.ForeignKey(
+        Module,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='assessments'
+    )
+
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='assessments'
+    )
+
+    programme = models.ForeignKey(
+        Programme,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='assessments'
+    )
+
+    purpose = models.CharField(
+        max_length=20,
+        choices=PURPOSE_CHOICES,
+        default='STANDARD'
+    )
+
+    passing_score = models.PositiveSmallIntegerField(default=70)
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(module__isnull=False,
+                            subject__isnull=True,
+                            programme__isnull=True)
+                    |
+                    models.Q(module__isnull=True,
+                            subject__isnull=False,
+                            programme__isnull=True)
+                    |
+                    models.Q(module__isnull=True,
+                            subject__isnull=True,
+                            programme__isnull=False)
+                ),
+                name='assessment_has_exactly_one_parent'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(passing_score__lte=100),
+                name='assessment_passing_score_max_100'
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
