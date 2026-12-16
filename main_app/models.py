@@ -422,3 +422,69 @@ class AnswerOption(models.Model):
 # -----------------------------------------------
 # Assessment Attempt
 
+class AssessmentAttempt(models.Model):
+
+    ATTEMPT_TYPE_CHOICES = [
+        ('PLACEMENT', 'Placement Attempt'),
+        ('REGULAR','Regular Attempt'),
+    ]
+
+    STATUS_CHOICES = [
+        ('IN_PROGRESS','In Progress'),
+        ('SUBMITTED','Submitted'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete = models.CASCADE,
+        related_name = 'assessment_attempts'
+    )
+
+    assessment = models.ForeignKey(
+        Assessment,
+        on_delete = models.CASCADE,
+        related_name = 'attempts'
+    )
+
+    attempt_type = models.CharField(
+        max_length = 20,
+        choices = ATTEMPT_TYPE_CHOICES,
+        default= 'REGULAR'
+    )
+
+    status = models.CharField(
+        max_length = 20,
+        choices = STATUS_CHOICES,
+        default = 'IN_PROGRESS'
+    )
+
+    score = models.DecimalField(
+        max_digits = 5,
+        decimal_places = 2,
+        null = True,
+        blank = True
+    )
+
+    is_passed = models.BooleanField (default = False)
+
+    started_at = models.DateTimeField(auto_now_add = True)
+
+    submitted_at = models.DateTimeField(
+        null= True,
+        blank= True
+    )
+
+    class Meta:
+        ordering = ['-started_at']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user','assessment'],
+                condition = models.Q(attempt_type = 'PLACEMENT'),
+                name = 'one_placement_attempt_per_assessment'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.user} - {self.assessment}'
+    
