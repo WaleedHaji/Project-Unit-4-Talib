@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from datetime import date
 from django_countries.fields import CountryField
+from django.conf import settings
 
 # Profile
 class Profile(models.Model):
@@ -353,3 +354,71 @@ class Assessment(models.Model):
 
     def __str__(self):
         return self.name
+
+# -----------------------------------------------
+# Questions
+
+class Question(models.Model):
+
+    assessment = models.ForeignKey(
+        Assessment,
+        on_delete=models.CASCADE,
+        related_name='questions'
+    )
+
+    question_text = models.TextField()
+
+    sequence = models.PositiveIntegerField()
+
+    points = models.PositiveIntegerField(default=1)
+
+    explanation = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['assessment', 'sequence'],
+                name='unique_question_sequence_per_assessment'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.assessment.name} - Question {self.sequence}'
+
+
+# -----------------------------------------------
+# Answers
+
+class AnswerOption(models.Model):
+
+    question = models.ForeignKey(
+        Question,
+        on_delete=models.CASCADE,
+        related_name='answer_options'
+    )
+
+    option_text = models.CharField(max_length=500)
+
+    is_correct = models.BooleanField(default=False)
+
+    sequence = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['question', 'sequence'],
+                name='unique_answer_sequence_per_question'
+            )
+        ]
+
+    def __str__(self):
+        return self.option_text
+
+
+# -----------------------------------------------
+# Assessment Attempt
+
