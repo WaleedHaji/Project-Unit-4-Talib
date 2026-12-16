@@ -1,6 +1,18 @@
 from django.contrib import admin
 from .models import Profile
-from .models import (LearningLevel, Programme, ProgrammePrerequisite, Subject, Module, Lesson)
+from .models import (
+    LearningLevel,
+    Programme,
+    ProgrammePrerequisite,
+    Subject,
+    Module,
+    Lesson,
+    Assessment,
+    Question,
+    AnswerOption,
+    AssessmentAttempt,
+    AssessmentResponse
+)
 
 # Register your models here.
 
@@ -29,3 +41,8 @@ admin.site.register(ProgrammePrerequisite)
 admin.site.register(Subject)
 admin.site.register(Module)
 admin.site.register(Lesson)
+admin.site.register(Assessment)
+admin.site.register(Question)
+admin.site.register(AnswerOption)
+admin.site.register(AssessmentAttempt)
+admin.site.register(AssessmentResponse)

@@ -487,4 +487,42 @@ class AssessmentAttempt(models.Model):
 
     def __str__(self):
         return f'{self.user} - {self.assessment}'
-    
+
+
+# -----------------------------------------------
+# Assessment Response
+
+class AssessmentResponse(models.Model):
+
+    attempt = models.ForeignKey(
+        AssessmentAttempt,
+        on_delete= models.CASCADE,
+        related_name= 'responses'
+    )
+
+    question = models.ForeignKey(
+        Question,
+        on_delete= models.CASCADE,
+        related_name= 'responses'
+    )
+
+    selected_option = models.ForeignKey(
+        AnswerOption,
+        on_delete= models.SET_NULL,
+        null= True,
+        blank= True,
+        related_name= 'selected_responses'
+    )
+
+    is_correct = models.BooleanField (default= False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields= ['attempt','question'],
+                name= 'one_responses_per_question_per_attempt'
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.attempt} - {self.question}"
