@@ -7,11 +7,16 @@ from .models import (
     Subject,
     Module,
     Lesson,
-    Assessment,
+    LessonContentBlock,
     Question,
     AnswerOption,
+    Assessment,
+    AssessmentQuestion,
     AssessmentAttempt,
-    AssessmentResponse
+    AssessmentResponse,
+    LessonAttempt,
+    LessonAttemptBlockState,
+    LessonResponse,
 )
 
 # Register your models here.
@@ -46,3 +51,8 @@ admin.site.register(Question)
 admin.site.register(AnswerOption)
 admin.site.register(AssessmentAttempt)
 admin.site.register(AssessmentResponse)
+admin.site.register(LessonContentBlock)
+admin.site.register(AssessmentQuestion)
+admin.site.register(LessonAttempt)
+admin.site.register(LessonAttemptBlockState)
+admin.site.register(LessonResponse)
