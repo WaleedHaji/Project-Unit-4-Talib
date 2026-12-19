@@ -478,6 +478,8 @@ class AssessmentAttempt(models.Model):
         default= 'REGULAR'
     )
 
+    attempt_number = models.PositiveIntegerField(default=1)
+
     status = models.CharField(
         max_length = 20,
         choices = STATUS_CHOICES,
@@ -528,7 +530,7 @@ class AssessmentResponse(models.Model):
 
     question = models.ForeignKey(
         Question,
-        on_delete= models.CASCADE,
+        on_delete= models.PROTECT,
         related_name= 'responses'
     )
 
@@ -541,6 +543,10 @@ class AssessmentResponse(models.Model):
     )
 
     is_correct = models.BooleanField (default= False)
+
+    answered_at = models.DateTimeField(auto_now_add=True)
+
+    points_awarded = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [
