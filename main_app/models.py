@@ -123,7 +123,7 @@ class Programme(models.Model):
 
     is_active = models.BooleanField (default = True)
 
-    create_at = models.DateTimeField (auto_now_add = True)
+    created_at = models.DateTimeField (auto_now_add = True)
 
     updated_at = models.DateTimeField (auto_now = True)
 
@@ -279,6 +279,7 @@ class Lesson(models.Model):
     def __str__(self):
         return self.name
 
+
 # -----------------------------------------------
 # Assessments
 
@@ -355,24 +356,45 @@ class Assessment(models.Model):
     def __str__(self):
         return self.name
 
+
 # -----------------------------------------------
 # Questions
 
 class Question(models.Model):
 
+    question_text = models.TextField()
+
+    explanation = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.question_text[:100]
+
+
+
+# -----------------------------------------------
+# Assessment Questions
+
+class AssessmentQuestion(models.Model):
+
     assessment = models.ForeignKey(
         Assessment,
         on_delete=models.CASCADE,
-        related_name='questions'
+        related_name='assessment_questions'
     )
 
-    question_text = models.TextField()
+    question = models.ForeignKey(
+        Question,
+        on_delete=models.PROTECT,
+        related_name='assessment_questions'
+    )
 
     sequence = models.PositiveIntegerField()
 
     points = models.PositiveIntegerField(default=1)
-
-    explanation = models.TextField(blank=True)
 
     class Meta:
         ordering = ['sequence']
@@ -381,6 +403,10 @@ class Question(models.Model):
             models.UniqueConstraint(
                 fields=['assessment', 'sequence'],
                 name='unique_question_sequence_per_assessment'
+            ),
+            models.UniqueConstraint(
+                fields=['assessment', 'question'],
+                name='unique_question_per_assessment'
             )
         ]
 
@@ -526,3 +552,233 @@ class AssessmentResponse(models.Model):
 
     def __str__(self):
         return f"{self.attempt} - {self.question}"
+
+# -----------------------------------------------
+# Lesson Content Blocks
+
+class LessonContentBlock(models.Model):
+
+    class BlockType(models.TextChoices):
+        TEXT = 'TEXT', 'Text'
+        IMAGE = 'IMAGE', 'Image'
+        VIDEO = 'VIDEO', 'Video'
+        QUESTION = 'QUESTION', 'Question'
+
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+        related_name='content_blocks'
+    )
+
+    block_type = models.CharField(
+        max_length=20,
+        choices=BlockType.choices
+    )
+
+    sequence = models.PositiveIntegerField()
+
+    text_content = models.TextField(
+        blank=True
+    )
+
+    media_file = models.FileField(
+        upload_to='lesson_content/',
+        blank=True,
+        null=True
+    )
+
+    media_url = models.URLField(
+        blank=True
+    )
+
+    question = models.ForeignKey(
+        Question,
+        on_delete=models.PROTECT,
+        related_name='lesson_content_blocks',
+        blank=True,
+        null=True
+    )
+
+    is_required = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['sequence']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['lesson', 'sequence'],
+                name='unique_content_block_sequence_per_lesson'
+            )
+        ]
+
+    def __str__(self):
+        return f'{self.lesson.name} - {self.block_type} ({self.sequence})'
+
+
+
+# -----------------------------------------------
+# Lesson Attempts
+
+class LessonAttempt(models.Model):
+
+    class Status(models.TextChoices):
+        IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
+        COMPLETED = 'COMPLETED', 'Completed'
+        EXPIRED = 'EXPIRED', 'Expired'
+
+    class Phase(models.TextChoices):
+        INITIAL = 'INITIAL', 'Initial Sequence'
+        REVIEW = 'REVIEW', 'Review Queue'
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='lesson_attempts'
+    )
+
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.PROTECT,
+        related_name='attempts'
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.IN_PROGRESS
+    )
+
+    current_block = models.ForeignKey(
+        LessonContentBlock,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='current_attempts'
+    )
+
+    current_phase = models.CharField(
+        max_length=10,
+        choices=Phase.choices,
+        default=Phase.INITIAL
+    )
+
+    started_at = models.DateTimeField(auto_now_add=True)
+
+    last_activity_at = models.DateTimeField()
+
+    expires_at = models.DateTimeField()
+
+    completed_at = models.DateTimeField(
+        blank=True,
+        null=True
+    )
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f'{self.user} - {self.lesson} ({self.status})'
+
+
+
+# -----------------------------------------------
+# Lesson Attempt Block States
+
+class LessonAttemptBlockState(models.Model):
+
+    attempt = models.ForeignKey(
+        LessonAttempt,
+        on_delete=models.CASCADE,
+        related_name='block_states'
+    )
+
+    content_block = models.ForeignKey(
+        LessonContentBlock,
+        on_delete=models.PROTECT,
+        related_name='attempt_states'
+    )
+
+    is_completed = models.BooleanField(default=False)
+
+    needs_review = models.BooleanField(default=False)
+
+    review_count = models.PositiveIntegerField(default=0)
+
+    review_order = models.PositiveIntegerField(
+        blank=True,
+        null=True
+    )
+
+    last_answer_correct = models.BooleanField(
+        blank=True,
+        null=True
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['attempt', 'content_block'],
+                name='unique_block_state_per_attempt'
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f'{self.attempt} - '
+            f'{self.content_block} '
+            f'(Review: {self.needs_review})'
+        )
+
+
+
+# -----------------------------------------------
+# Lesson Responses
+
+class LessonResponse(models.Model):
+
+    attempt = models.ForeignKey(
+        LessonAttempt,
+        on_delete=models.CASCADE,
+        related_name='responses'
+    )
+
+    content_block = models.ForeignKey(
+        LessonContentBlock,
+        on_delete=models.PROTECT,
+        related_name='responses'
+    )
+
+    question = models.ForeignKey(
+        Question,
+        on_delete=models.PROTECT,
+        related_name='lesson_responses'
+    )
+
+    selected_option = models.ForeignKey(
+        AnswerOption,
+        on_delete=models.PROTECT,
+        related_name='lesson_responses'
+    )
+
+    is_correct = models.BooleanField()
+
+    response_number = models.PositiveIntegerField()
+
+    answered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['answered_at', 'id']
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=['attempt', 'content_block', 'response_number'],
+                name='unique_lesson_response_number'
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f'{self.attempt} - '
+            f'{self.question} - '
+            f'Response {self.response_number}'
+        )
