@@ -1,4 +1,61 @@
+
 {% extends 'base.html' %}
+
+{% block title %}My Learning Dashboard{% endblock %}
+
 {% block content %}
-    <h1>Welcome {{ user.username }}!</h1>
+
+<section class="dashboard-header">
+    <div>
+        <p class="dashboard-label">MY LEARNING SPACE</p>
+        <h1>Welcome back, {{ user.username }}!</h1>
+        <p>Continue your journey of knowledge and discovery.</p>
+    </div>
+</section>
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <div>
+            <h2>Learning Programmes</h2>
+            <p>Choose a programme to explore and begin learning.</p>
+        </div>
+    </div>
+
+    <div class="programme-grid">
+
+        {% for programme in programmes %}
+
+            <div class="programme-card">
+
+                <span class="programme-level">
+                    {{ programme.learning_level.name }}
+                </span>
+
+                <h3>{{ programme.name }}</h3>
+
+                <p>{{ programme.description }}</p>
+
+                <div class="programme-info">
+                    <span>
+                        {{ programme.subjects.count }} Subjects
+                    </span>
+                </div>
+
+                <a href="#" class="programme-button">
+                    Explore Programme
+                </a>
+
+            </div>
+
+        {% empty %}
+
+            <p>No learning programmes are currently available.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
 {% endblock %}

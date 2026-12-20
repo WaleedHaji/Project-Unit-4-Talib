@@ -3,6 +3,8 @@ from django.contrib.auth.models import User
 from datetime import date
 from django_countries.fields import CountryField
 from django.conf import settings
+from django.core.exceptions import ValidationError
+
 
 # Profile
 class Profile(models.Model):
@@ -144,30 +146,68 @@ class Programme(models.Model):
 # -----------------------------------------------
 # Programme Prerequisites
 
+
 class ProgrammePrerequisite(models.Model):
 
     programme = models.ForeignKey(
         Programme,
-        on_delete = models.CASCADE,
-        related_name = 'prerequisites'
+        on_delete=models.CASCADE,
+        related_name='prerequisites'
     )
 
     prerequisite_programme = models.ForeignKey(
         Programme,
-        on_delete = models.CASCADE,
-        related_name = 'required_for'
+        on_delete=models.CASCADE,
+        related_name='required_for'
     )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields = ['programme', 'prerequisite_programme'],
-                name = 'unique_programme_prerequisite'
+                fields=['programme', 'prerequisite_programme'],
+                name='unique_programme_prerequisite'
             )
         ]
 
+    def clean(self):
+        super().clean()
+
+        if not self.programme_id or not self.prerequisite_programme_id:
+            return
+
+        if self.programme_id == self.prerequisite_programme_id:
+            raise ValidationError({
+                'prerequisite_programme':
+                    'A programme cannot be its own prerequisite.'
+            })
+
+        # Check whether adding this relationship creates a cycle.
+        visited = set()
+        to_check = [self.prerequisite_programme_id]
+
+        while to_check:
+            current_id = to_check.pop()
+
+            if current_id == self.prerequisite_programme_id:
+                raise ValidationError({
+                    'prerequisite_programme':
+                        'This prerequisite would create a circular dependency.'
+                })
+
+            if current_id in visited:
+                continue
+
+            visited.add(current_id)
+
+            existing_prerequisites = ProgrammePrerequisite.objects.filter(
+                programme_id=current_id
+            ).values_list('prerequisite_programme_id', flat=True)
+
+            to_check.extend(existing_prerequisites)
+
     def __str__(self):
         return f'{self.prerequisite_programme} required for {self.programme}'
+
     
 # -----------------------------------------------
 # Subjects
@@ -353,6 +393,46 @@ class Assessment(models.Model):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.purpose == 'STANDARD':
+
+            if self.programme_id is not None:
+                errors['programme'] = (
+                    'Standard assessments must belong to a '
+                    'module or subject, not directly to a programme.'
+                )
+
+            if self.module_id is None and self.subject_id is None:
+                errors['module'] = (
+                    'Standard assessments must belong to a module or subject.'
+                )
+
+            if self.module_id is not None and self.subject_id is not None:
+                errors['module'] = (
+                    'A standard assessment cannot belong to both '
+                    'a module and a subject.'
+                )
+
+        elif self.purpose in ['PLACEMENT', 'PROMOTION']:
+
+            if self.programme_id is None:
+                errors['programme'] = (
+                    'Placement and promotion assessments must belong to a programme.'
+                )
+
+            if self.module_id is not None or self.subject_id is not None:
+                errors['module'] = (
+                    'Placement and promotion assessments cannot belong '
+                    'to a module or subject.'
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
     def __str__(self):
         return self.name
 
@@ -410,6 +490,15 @@ class AssessmentQuestion(models.Model):
             )
         ]
 
+    def clean(self):
+        super().clean()
+
+        if self.points is None or self.points <= 0:
+            raise ValidationError({
+                'points': 'Each assessment question must have at least 1 point.'
+            })
+
+    
     def __str__(self):
         return f'{self.assessment.name} - Question {self.sequence}'
 
@@ -441,6 +530,15 @@ class AnswerOption(models.Model):
             )
         ]
 
+    def clean(self):
+        super().clean()
+
+        if not self.option_text or not self.option_text.strip():
+            raise ValidationError({
+                'option_text': 'Answer options cannot be empty.'
+            })
+
+    
     def __str__(self):
         return self.option_text
 
@@ -728,6 +826,60 @@ class LessonAttemptBlockState(models.Model):
             )
         ]
 
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        has_text = bool(self.text_content.strip())
+        has_media_file = bool(self.media_file)
+        has_media_url = bool(self.media_url.strip())
+        has_question = self.question is not None
+
+        if self.block_type == self.BlockType.TEXT:
+
+            if not has_text:
+                errors['text_content'] = (
+                    'Text blocks must contain text.'
+                )
+
+            if has_media_file or has_media_url or has_question:
+                errors['block_type'] = (
+                    'Text blocks cannot contain media or questions.'
+                )
+
+        elif self.block_type in [
+            self.BlockType.IMAGE,
+            self.BlockType.VIDEO
+        ]:
+
+            if not has_media_file and not has_media_url:
+                errors['media_file'] = (
+                    'Image and video blocks must have '
+                    'a media file or media URL.'
+                )
+
+            if has_text or has_question:
+                errors['block_type'] = (
+                    'Image and video blocks cannot contain '
+                    'text content or questions.'
+                )
+
+        elif self.block_type == self.BlockType.QUESTION:
+
+            if not has_question:
+                errors['question'] = (
+                    'Question blocks must reference a question.'
+                )
+
+            if has_text or has_media_file or has_media_url:
+                errors['block_type'] = (
+                    'Question blocks cannot contain text or media.'
+                )
+
+        if errors:
+            raise ValidationError(errors)
+    
     def __str__(self):
         return (
             f'{self.attempt} - '

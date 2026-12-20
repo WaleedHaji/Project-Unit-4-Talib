@@ -8,7 +8,24 @@ from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.urls import reverse
 from django.conf import settings 
 from django.contrib.auth.models import User
-from .models import LearningLevel
+from .models import (
+    LearningLevel,
+    Programme,
+    ProgrammePrerequisite,
+    Subject,
+    Module,
+    Lesson,
+    LessonContentBlock,
+    Question,
+    AnswerOption,
+    Assessment,
+    AssessmentQuestion,
+    AssessmentAttempt,
+    AssessmentResponse,
+    LessonAttempt,
+    LessonAttemptBlockState,
+    LessonResponse,
+)
 
 
 def home(request):
@@ -67,9 +84,29 @@ def complete_profile(request):
     
     return render(request, 'complete_profile.html', {'form': form})
 
+
+
 @login_required
 def dashboard(request):
-    return render(request, 'dashboard.html')
+    programmes = Programme.objects.filter(
+        is_active=True
+    ).select_related(
+        'learning_level'
+    ).order_by(
+        'learning_level__sequence',
+        'sequence'
+    )
+
+    context = {
+        'programmes': programmes,
+    }
+
+    return render(
+        request,
+        'dashboard.html',
+        context
+    )
+
 
 
 
