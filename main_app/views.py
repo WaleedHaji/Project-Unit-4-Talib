@@ -364,11 +364,15 @@ def assessment_detail(request, assessment_id):
     result = None
 
     if request.method == 'POST':
+
         total_points = 0
         earned_points = 0
         question_results = []
+        responses_to_save = []
 
+        # Count the total available points
         for assessment_question in assessment_questions:
+
             question = assessment_question.question
             points = assessment_question.points
 
@@ -391,8 +395,9 @@ def assessment_detail(request, assessment_id):
                 and selected_option.is_correct
             )
 
-            if is_correct:
-                earned_points += points
+            points_awarded = points if is_correct else 0
+
+            earned_points += points_awarded
 
             question_results.append({
                 'question': question,
@@ -401,16 +406,57 @@ def assessment_detail(request, assessment_id):
                 'explanation': question.explanation,
             })
 
+            responses_to_save.append({
+                'question': question,
+                'selected_option': selected_option,
+                'is_correct': is_correct,
+                'points_awarded': points_awarded,
+            })
+
         percentage = (
             (earned_points / total_points) * 100
             if total_points > 0 else 0
         )
 
+        is_passed = percentage >= assessment.passing_score
+
+        # Save the attempt and its answers together
+        with transaction.atomic():
+
+            attempt_number = (
+                AssessmentAttempt.objects.filter(
+                    user=request.user,
+                    assessment=assessment,
+                    attempt_type='REGULAR'
+                ).count() + 1
+            )
+
+            attempt = AssessmentAttempt.objects.create(
+                user=request.user,
+                assessment=assessment,
+                attempt_type='REGULAR',
+                attempt_number=attempt_number,
+                status='SUBMITTED',
+                score=percentage,
+                is_passed=is_passed,
+                submitted_at=timezone.now(),
+            )
+
+            for response in responses_to_save:
+
+                AssessmentResponse.objects.create(
+                    attempt=attempt,
+                    question=response['question'],
+                    selected_option=response['selected_option'],
+                    is_correct=response['is_correct'],
+                    points_awarded=response['points_awarded'],
+                )
+
         result = {
             'earned_points': earned_points,
             'total_points': total_points,
             'percentage': round(percentage, 2),
-            'is_passed': percentage >= assessment.passing_score,
+            'is_passed': is_passed,
             'question_results': question_results,
         }
 
