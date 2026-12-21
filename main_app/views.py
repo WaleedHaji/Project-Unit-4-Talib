@@ -277,3 +277,31 @@ def module_detail(request, module_id):
         'module_detail.html',
         context
     )
+
+
+
+
+@login_required
+def lesson_detail(request, lesson_id):
+    lesson = get_object_or_404(
+        Lesson,
+        id=lesson_id,
+        is_active=True
+    )
+
+    content_blocks = lesson.content_blocks.select_related(
+        'question'
+    ).prefetch_related(
+        'question__answer_options'
+    ).order_by('sequence')
+
+    context = {
+        'lesson': lesson,
+        'content_blocks': content_blocks,
+    }
+
+    return render(
+        request,
+        'lesson_detail.html',
+        context
+    )

@@ -1,0 +1,70 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ lesson.name }}{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-header">
+
+    <p class="dashboard-label">
+        {{ lesson.module.name }}
+    </p>
+
+    <h1>{{ lesson.name }}</h1>
+
+    <p>{{ lesson.description }}</p>
+
+</section>
+
+<section class="lesson-content">
+
+    {% for block in content_blocks %}
+
+        <div class="lesson-block">
+
+            {% if block.block_type == 'TEXT' %}
+
+                <div class="lesson-text">
+                    {{ block.text_content|linebreaks }}
+                </div>
+
+            {% elif block.block_type == 'QUESTION' %}
+
+                <div class="lesson-question">
+
+                    <h2>{{ block.question.question_text }}</h2>
+
+                    <div class="answer-options">
+
+                        {% for option in block.question.answer_options.all %}
+
+                            <div class="answer-option">
+                                {{ option.option_text }}
+                            </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    {% empty %}
+
+        <p>This lesson does not have any content yet.</p>
+
+    {% endfor %}
+
+</section>
+
+<a href="{% url 'module_detail' lesson.module.id %}"
+   class="programme-button"
+   style="display: inline-block;">
+    Back to Module
+</a>
+
+{% endblock %}

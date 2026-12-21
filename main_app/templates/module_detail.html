@@ -38,8 +38,9 @@
 
                 <p>{{ lesson.description }}</p>
 
-                <a href="#" class="programme-button">
-                    Start Lesson
+                <a href="{% url 'lesson_detail' lesson.id %}"
+                    class="programme-button">
+                      Start Lesson
                 </a>
 
             </div>

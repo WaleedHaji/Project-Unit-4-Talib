@@ -221,3 +221,59 @@ body {
         font-size: 24px;
     }
 }
+
+
+
+/* Lesson page */
+
+.lesson-content {
+    max-width: 850px;
+    margin: 0 auto 35px;
+}
+
+.lesson-block {
+    background: #ffffff;
+    border: 1px solid #e5e9e4;
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 22px;
+}
+
+.lesson-text {
+    font-size: 17px;
+    line-height: 1.9;
+    color: #35483c;
+}
+
+.lesson-question h2 {
+    font-size: 19px;
+    margin-bottom: 20px;
+}
+
+.answer-options {
+    display: grid;
+    gap: 12px;
+}
+
+.answer-option {
+    padding: 14px 18px;
+    border: 1px solid #dce4dc;
+    border-radius: 9px;
+    color: #35483c;
+    background: #fbfcfa;
+}
+
+.answer-option:hover {
+    border-color: #39805a;
+    background: #f0f6f0;
+}
+
+@media (max-width: 600px) {
+    .lesson-block {
+        padding: 20px;
+    }
+
+    .lesson-text {
+        font-size: 15px;
+    }
+}

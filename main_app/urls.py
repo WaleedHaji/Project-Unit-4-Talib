@@ -15,5 +15,6 @@ urlpatterns = [
     path('programmes/<int:programme_id>/', views.programme_detail , name='programme_detail'),
     path('subjects/<int:subject_id>/', views.subject_detail, name='subject_detail'),
     path('modules/<int:module_id>/', views.module_detail, name='module_detail'),
+    path('lessons/<int:lesson_id>/',views.lesson_detail,name='lesson_detail'),
 
 ]
