@@ -7,6 +7,8 @@ from django.core.mail import EmailMessage
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.urls import reverse
 from django.conf import settings 
+from django.db import transaction
+from django.utils import timezone
 from django.contrib.auth.models import User
 from .models import (
     LearningLevel,
@@ -267,9 +269,15 @@ def module_detail(request, module_id):
         is_active=True
     ).order_by('sequence')
 
+    assessments = module.assessments.filter(
+        is_active=True,
+        purpose='STANDARD'
+    )
+
     context = {
         'module': module,
         'lessons': lessons,
+        'assessments': assessments,
     }
 
     return render(
@@ -334,3 +342,86 @@ def lesson_detail(request, lesson_id):
         context
     )
 
+
+
+
+
+@login_required
+def assessment_detail(request, assessment_id):
+    assessment = get_object_or_404(
+        Assessment,
+        id=assessment_id,
+        is_active=True
+    )
+
+    assessment_questions = (
+        assessment.assessment_questions
+        .select_related('question')
+        .prefetch_related('question__answer_options')
+        .order_by('sequence')
+    )
+
+    result = None
+
+    if request.method == 'POST':
+        total_points = 0
+        earned_points = 0
+        question_results = []
+
+        for assessment_question in assessment_questions:
+            question = assessment_question.question
+            points = assessment_question.points
+
+            total_points += points
+
+            selected_option_id = request.POST.get(
+                f'question_{question.id}'
+            )
+
+            selected_option = None
+
+            if selected_option_id:
+                selected_option = get_object_or_404(
+                    question.answer_options,
+                    id=selected_option_id
+                )
+
+            is_correct = (
+                selected_option is not None
+                and selected_option.is_correct
+            )
+
+            if is_correct:
+                earned_points += points
+
+            question_results.append({
+                'question': question,
+                'selected_option': selected_option,
+                'is_correct': is_correct,
+                'explanation': question.explanation,
+            })
+
+        percentage = (
+            (earned_points / total_points) * 100
+            if total_points > 0 else 0
+        )
+
+        result = {
+            'earned_points': earned_points,
+            'total_points': total_points,
+            'percentage': round(percentage, 2),
+            'is_passed': percentage >= assessment.passing_score,
+            'question_results': question_results,
+        }
+
+    context = {
+        'assessment': assessment,
+        'assessment_questions': assessment_questions,
+        'result': result,
+    }
+
+    return render(
+        request,
+        'assessment_detail.html',
+        context
+    )

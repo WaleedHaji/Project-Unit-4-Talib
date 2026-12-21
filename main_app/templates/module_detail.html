@@ -55,6 +55,48 @@
 
 </section>
 
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Module Assessments</h2>
+        <p>Test your understanding of this module.</p>
+    </div>
+
+    <div class="programme-grid">
+
+        {% for assessment in assessments %}
+
+            <div class="programme-card">
+
+                <span class="programme-level">
+                    Assessment
+                </span>
+
+                <h3>{{ assessment.name }}</h3>
+
+                <p>
+                    Passing score: {{ assessment.passing_score }}%
+                </p>
+
+                <a href="{% url 'assessment_detail' assessment.id %}"
+                    class="programme-button">
+                     Start Assessment
+                </a>
+
+            </div>
+
+        {% empty %}
+
+            <p>No assessments are currently available.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
 <a href="{% url 'subject_detail' module.subject.id %}"
    class="programme-button"
    style="display: inline-block;">

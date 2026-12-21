@@ -1,0 +1,138 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ assessment.name }}{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-header">
+
+    <p class="dashboard-label">MODULE ASSESSMENT</p>
+
+    <h1>{{ assessment.name }}</h1>
+
+    <p>
+        Passing score: {{ assessment.passing_score }}%
+    </p>
+
+</section>
+
+<section class="lesson-content">
+
+    {% if result %}
+
+        <div class="lesson-block">
+
+            <h2>Assessment Results</h2>
+
+            <h3>
+                Your score: {{ result.earned_points }}/{{ result.total_points }}
+            </h3>
+
+            <h3>{{ result.percentage }}%</h3>
+
+            {% if result.is_passed %}
+                <div class="feedback correct-feedback">
+                    <h3>Congratulations! You passed!</h3>
+                </div>
+            {% else %}
+                <div class="feedback incorrect-feedback">
+                    <h3>You did not pass this time. Keep practising!</h3>
+                </div>
+            {% endif %}
+
+        </div>
+
+        {% for item in result.question_results %}
+
+            <div class="lesson-block">
+
+                <h3>{{ item.question.question_text }}</h3>
+
+                {% if item.is_correct %}
+                    <p class="correct-feedback">Correct answer!</p>
+                {% else %}
+                    <p class="incorrect-feedback">Incorrect answer.</p>
+                {% endif %}
+
+                {% if item.selected_option %}
+                    <p>Your answer: {{ item.selected_option.option_text }}</p>
+                {% else %}
+                    <p>You did not answer this question.</p>
+                {% endif %}
+
+                {% if item.explanation %}
+                    <p class="question-explanation">
+                        {{ item.explanation }}
+                    </p>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+        <a href="{% url 'dashboard' %}" class="programme-button">
+            Return to Dashboard
+        </a>
+
+    {% else %}
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {% for item in assessment_questions %}
+
+                <div class="lesson-block">
+
+                    <h2>
+                        Question {{ forloop.counter }}
+                    </h2>
+
+                    <p>{{ item.question.question_text }}</p>
+
+                    <div class="answer-options">
+
+                        {% for option in item.question.answer_options.all %}
+
+                            <label class="answer-option">
+
+                                <input
+                                    type="radio"
+                                    name="question_{{ item.question.id }}"
+                                    value="{{ option.id }}"
+                                    required
+                                >
+
+                                {{ option.option_text }}
+
+                            </label>
+
+                        {% endfor %}
+
+                    </div>
+
+                    <p class="question-explanation">
+                        Points: {{ item.points }}
+                    </p>
+
+                </div>
+
+            {% empty %}
+
+                <p>This assessment has no questions yet.</p>
+
+            {% endfor %}
+
+            {% if assessment_questions %}
+                <button type="submit" class="programme-button">
+                    Submit Assessment
+                </button>
+            {% endif %}
+
+        </form>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}
