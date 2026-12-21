@@ -252,3 +252,28 @@ def subject_detail(request, subject_id):
         'subject_detail.html',
         context
     )
+
+
+
+@login_required
+def module_detail(request, module_id):
+    module = get_object_or_404(
+        Module,
+        id=module_id,
+        is_active=True
+    )
+
+    lessons = module.lessons.filter(
+        is_active=True
+    ).order_by('sequence')
+
+    context = {
+        'module': module,
+        'lessons': lessons,
+    }
+
+    return render(
+        request,
+        'module_detail.html',
+        context
+    )

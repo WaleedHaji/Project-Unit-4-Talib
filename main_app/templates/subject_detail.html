@@ -38,8 +38,9 @@
 
                 <p>{{ module.description }}</p>
 
-                <a href="#" class="programme-button">
-                    Explore Module
+                <a href="{% url 'module_detail' module.id %}"
+                    class="programme-button">
+                        Explore Module
                 </a>
 
             </div>
