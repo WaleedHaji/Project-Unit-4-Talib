@@ -1,7 +1,7 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, get_object_or_404
 from .forms import ProfileForm
 from django.core.mail import EmailMessage
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
@@ -199,5 +199,30 @@ def learning_levels(request):
     return render(
         request,
         'learning_levels.html',
+        context
+    )
+
+
+
+@login_required
+def programme_detail(request, programme_id):
+    programme = get_object_or_404(
+        Programme,
+        id=programme_id,
+        is_active=True
+    )
+
+    subjects = programme.subjects.filter(
+        is_active=True
+    ).order_by('sequence')
+
+    context = {
+        'programme': programme,
+        'subjects': subjects,
+    }
+
+    return render(
+        request,
+        'programme_detail.html',
         context
     )
