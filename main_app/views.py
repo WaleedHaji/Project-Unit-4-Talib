@@ -281,6 +281,7 @@ def module_detail(request, module_id):
 
 
 
+
 @login_required
 def lesson_detail(request, lesson_id):
     lesson = get_object_or_404(
@@ -295,9 +296,36 @@ def lesson_detail(request, lesson_id):
         'question__answer_options'
     ).order_by('sequence')
 
+    feedback_block_id = None
+    is_correct = None
+    explanation = None
+
+    if request.method == 'POST':
+        block_id = request.POST.get('block_id')
+        option_id = request.POST.get('selected_option')
+
+        block = get_object_or_404(
+            lesson.content_blocks,
+            id=block_id,
+            block_type='QUESTION'
+        )
+
+        selected_option = get_object_or_404(
+            AnswerOption,
+            id=option_id,
+            question=block.question
+        )
+
+        feedback_block_id = block.id
+        is_correct = selected_option.is_correct
+        explanation = block.question.explanation
+
     context = {
         'lesson': lesson,
         'content_blocks': content_blocks,
+        'feedback_block_id': feedback_block_id,
+        'is_correct': is_correct,
+        'explanation': explanation,
     }
 
     return render(
@@ -305,3 +333,4 @@ def lesson_detail(request, lesson_id):
         'lesson_detail.html',
         context
     )
+

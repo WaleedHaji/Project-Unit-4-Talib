@@ -277,3 +277,56 @@ body {
         font-size: 15px;
     }
 }
+
+
+
+/* Interactive questions */
+
+.answer-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border: 1px solid #dce4dc;
+    border-radius: 9px;
+    background: #fbfcfa;
+    cursor: pointer;
+}
+
+.answer-option input {
+    accent-color: #245c43;
+    width: 17px;
+    height: 17px;
+}
+
+.answer-option:hover {
+    border-color: #39805a;
+    background: #f0f6f0;
+}
+
+.lesson-question .programme-button {
+    margin-top: 20px;
+    width: 100%;
+}
+
+.feedback {
+    padding: 16px;
+    border-radius: 9px;
+    margin-top: 20px;
+}
+
+.correct-feedback {
+    background: #e7f5e9;
+    color: #24643a;
+}
+
+.incorrect-feedback {
+    background: #fff0ed;
+    color: #a43d32;
+}
+
+.question-explanation {
+    margin-top: 15px;
+    color: #617267;
+    line-height: 1.7;
+}

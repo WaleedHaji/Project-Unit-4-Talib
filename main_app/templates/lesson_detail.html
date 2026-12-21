@@ -29,29 +29,69 @@
                     {{ block.text_content|linebreaks }}
                 </div>
 
+
             {% elif block.block_type == 'QUESTION' %}
 
                 <div class="lesson-question">
 
                     <h2>{{ block.question.question_text }}</h2>
 
-                    <div class="answer-options">
+                    <form method="POST">
+                        {% csrf_token %}
 
-                        {% for option in block.question.answer_options.all %}
+                        <input
+                            type="hidden"
+                            name="block_id"
+                            value="{{ block.id }}"
+                        >
 
-                            <div class="answer-option">
-                                {{ option.option_text }}
+                        <div class="answer-options">
+
+                            {% for option in block.question.answer_options.all %}
+
+                                <label class="answer-option">
+                                    <input
+                                        type="radio"
+                                        name="selected_option"
+                                        value="{{ option.id }}"
+                                        required
+                                    >
+
+                                    {{ option.option_text }}
+                                </label>
+
+                            {% endfor %}
+
+                        </div>
+
+                        <button type="submit" class="programme-button">
+                            Check Answer
+                        </button>
+
+                    </form>
+
+                    {% if feedback_block_id == block.id %}
+
+                        {% if is_correct %}
+                            <div class="feedback correct-feedback">
+                                <h3>Correct! Well done!</h3>
                             </div>
+                        {% else %}
+                            <div class="feedback incorrect-feedback">
+                                <h3>Not quite. Try again!</h3>
+                            </div>
+                        {% endif %}
 
-                        {% endfor %}
+                        {% if explanation %}
+                            <p class="question-explanation">
+                                {{ explanation }}
+                            </p>
+                        {% endif %}
 
-                    </div>
+                    {% endif %}
 
                 </div>
-
             {% endif %}
-
-        </div>
 
     {% empty %}
 
