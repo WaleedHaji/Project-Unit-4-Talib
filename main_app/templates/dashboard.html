@@ -59,4 +59,47 @@
 
 </section>
 
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Recent Assessment Results</h2>
+        <p>Track your latest assessment performance.</p>
+    </div>
+
+    {% for attempt in latest_attempts %}
+
+        <div class="programme-card">
+
+            <h3>{{ attempt.assessment.name }}</h3>
+
+            <p>
+                Score: {{ attempt.score }}%
+            </p>
+
+            {% if attempt.is_passed %}
+                <span class="programme-level">Passed</span>
+            {% else %}
+                <span class="programme-level">Not Passed</span>
+            {% endif %}
+
+            <p>
+                {{ attempt.submitted_at|date:"d M Y" }}
+            </p>
+
+        </div>
+
+    {% empty %}
+
+        <p>You haven't completed any assessments yet.</p>
+
+    {% endfor %}
+
+    <a href="{% url 'assessment_history' %}"
+       class="programme-button">
+        View Attempt History
+    </a>
+
+</section>
+
 {% endblock %}

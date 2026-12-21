@@ -324,15 +324,48 @@ class AssessmentAdmin(admin.ModelAdmin):
 
 # --------------------------------------------------------
 
+class AssessmentResponseInline(admin.TabularInline):
+    model = AssessmentResponse
+    extra = 0
+    can_delete = False
+
+    readonly_fields = (
+        'question',
+        'selected_option',
+        'is_correct',
+        'points_awarded',
+        'answered_at',
+    )
+
+    fields = (
+        'question',
+        'selected_option',
+        'is_correct',
+        'points_awarded',
+        'answered_at',
+    )
 
 
+@admin.register(AssessmentAttempt)
+class AssessmentAttemptAdmin(admin.ModelAdmin):
+
+    list_display = (
+        'user',
+        'assessment',
+        'attempt_type',
+        'score',
+        'is_passed',
+        'status',
+        'submitted_at',
+    )
+
+    inlines = [AssessmentResponseInline]
 # --------------------------------------------------------
 
 
 admin.site.register(Programme)
 admin.site.register(ProgrammePrerequisite)
 admin.site.register(AnswerOption)
-admin.site.register(AssessmentAttempt)
 admin.site.register(AssessmentResponse)
 admin.site.register(LessonContentBlock)
 admin.site.register(AssessmentQuestion)

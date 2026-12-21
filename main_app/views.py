@@ -99,8 +99,21 @@ def dashboard(request):
         'sequence'
     )
 
+    latest_attempts = AssessmentAttempt.objects.filter(
+        user=request.user,
+        status='SUBMITTED'
+    ).select_related(
+        'assessment'
+    ).order_by(
+        'assessment_id',
+        '-submitted_at'
+    ).distinct(
+        'assessment_id'
+    )
+
     context = {
         'programmes': programmes,
+        'latest_attempts': latest_attempts,
     }
 
     return render(
@@ -469,5 +482,30 @@ def assessment_detail(request, assessment_id):
     return render(
         request,
         'assessment_detail.html',
+        context
+    )
+
+
+
+
+@login_required
+def assessment_history(request):
+
+    attempts = AssessmentAttempt.objects.filter(
+        user=request.user,
+        status='SUBMITTED'
+    ).select_related(
+        'assessment'
+    ).order_by(
+        '-submitted_at'
+    )
+
+    context = {
+        'attempts': attempts,
+    }
+
+    return render(
+        request,
+        'assessment_history.html',
         context
     )

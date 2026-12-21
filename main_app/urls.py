@@ -17,5 +17,6 @@ urlpatterns = [
     path('modules/<int:module_id>/', views.module_detail, name='module_detail'),
     path('lessons/<int:lesson_id>/',views.lesson_detail,name='lesson_detail'),
     path('assessments/<int:assessment_id>/', views.assessment_detail, name='assessment_detail'),
-
+    path( 'assessment-history/', views.assessment_history, name='assessment_history'),
+    
 ]

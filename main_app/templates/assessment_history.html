@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}My Assessment History{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-header">
+    <p class="dashboard-label">MY LEARNING RECORD</p>
+    <h1>Assessment History</h1>
+    <p>Review all your previous assessment attempts and results.</p>
+</section>
+
+<section class="dashboard-section">
+
+    {% for attempt in attempts %}
+
+        <div class="programme-card">
+
+            <h3>{{ attempt.assessment.name }}</h3>
+
+            <p>
+                Attempt {{ attempt.attempt_number }}
+            </p>
+
+            <p>
+                Date:
+                {{ attempt.submitted_at|date:"d M Y, H:i" }}
+            </p>
+
+            <p>
+                Score: {{ attempt.score }}%
+            </p>
+
+            {% if attempt.is_passed %}
+                <span class="programme-level">
+                    Passed
+                </span>
+            {% else %}
+                <span class="programme-level">
+                    Not Passed
+                </span>
+            {% endif %}
+
+        </div>
+
+    {% empty %}
+
+        <div class="lesson-block">
+            <p>You haven't completed any assessments yet.</p>
+        </div>
+
+    {% endfor %}
+
+    <a href="{% url 'dashboard' %}" class="programme-button">
+        Back to Dashboard
+    </a>
+
+</section>
+
+{% endblock %}
