@@ -360,8 +360,40 @@ class AssessmentAttemptAdmin(admin.ModelAdmin):
     )
 
     inlines = [AssessmentResponseInline]
+
+
 # --------------------------------------------------------
 
+
+class LessonAttemptBlockStateInline(admin.TabularInline):
+    model = LessonAttemptBlockState
+    extra = 0
+    can_delete = False
+
+    readonly_fields = (
+        'content_block',
+        'is_completed',
+        'needs_review',
+        'review_count',
+        'review_order',
+        'last_answer_correct',
+    )
+
+@admin.register(LessonAttempt)
+class LessonAttemptAdmin(admin.ModelAdmin):
+
+    list_display = (
+        'user',
+        'lesson',
+        'status',
+        'current_phase',
+        'started_at',
+        'completed_at',
+    )
+
+    inlines = [LessonAttemptBlockStateInline]
+
+# --------------------------------------------------------
 
 admin.site.register(Programme)
 admin.site.register(ProgrammePrerequisite)
@@ -369,6 +401,5 @@ admin.site.register(AnswerOption)
 admin.site.register(AssessmentResponse)
 admin.site.register(LessonContentBlock)
 admin.site.register(AssessmentQuestion)
-admin.site.register(LessonAttempt)
 admin.site.register(LessonAttemptBlockState)
 admin.site.register(LessonResponse)

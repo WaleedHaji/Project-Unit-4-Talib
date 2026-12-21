@@ -715,6 +715,60 @@ class LessonContentBlock(models.Model):
             )
         ]
 
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        has_text = bool((self.text_content or '').strip())
+        has_media_file = bool(self.media_file)
+        has_media_url = bool((self.media_url or '').strip())
+        has_question = self.question is not None
+
+        if self.block_type == self.BlockType.TEXT:
+
+            if not has_text:
+                errors['text_content'] = (
+                    'Text blocks must contain text.'
+                )
+
+            if has_media_file or has_media_url or has_question:
+                errors['block_type'] = (
+                    'Text blocks cannot contain media or questions.'
+                )
+
+        elif self.block_type in [
+            self.BlockType.IMAGE,
+            self.BlockType.VIDEO
+        ]:
+
+            if not has_media_file and not has_media_url:
+                errors['media_file'] = (
+                    'Image and video blocks must have '
+                    'a media file or media URL.'
+                )
+
+            if has_text or has_question:
+                errors['block_type'] = (
+                    'Image and video blocks cannot contain '
+                    'text content or questions.'
+                )
+
+        elif self.block_type == self.BlockType.QUESTION:
+
+            if not has_question:
+                errors['question'] = (
+                    'Question blocks must reference a question.'
+                )
+
+            if has_text or has_media_file or has_media_url:
+                errors['block_type'] = (
+                    'Question blocks cannot contain text or media.'
+                )
+
+        if errors:
+            raise ValidationError(errors)        
+
     def __str__(self):
         return f'{self.lesson.name} - {self.block_type} ({self.sequence})'
 
@@ -826,59 +880,6 @@ class LessonAttemptBlockState(models.Model):
             )
         ]
 
-    def clean(self):
-        super().clean()
-
-        errors = {}
-
-        has_text = bool(self.text_content.strip())
-        has_media_file = bool(self.media_file)
-        has_media_url = bool(self.media_url.strip())
-        has_question = self.question is not None
-
-        if self.block_type == self.BlockType.TEXT:
-
-            if not has_text:
-                errors['text_content'] = (
-                    'Text blocks must contain text.'
-                )
-
-            if has_media_file or has_media_url or has_question:
-                errors['block_type'] = (
-                    'Text blocks cannot contain media or questions.'
-                )
-
-        elif self.block_type in [
-            self.BlockType.IMAGE,
-            self.BlockType.VIDEO
-        ]:
-
-            if not has_media_file and not has_media_url:
-                errors['media_file'] = (
-                    'Image and video blocks must have '
-                    'a media file or media URL.'
-                )
-
-            if has_text or has_question:
-                errors['block_type'] = (
-                    'Image and video blocks cannot contain '
-                    'text content or questions.'
-                )
-
-        elif self.block_type == self.BlockType.QUESTION:
-
-            if not has_question:
-                errors['question'] = (
-                    'Question blocks must reference a question.'
-                )
-
-            if has_text or has_media_file or has_media_url:
-                errors['block_type'] = (
-                    'Question blocks cannot contain text or media.'
-                )
-
-        if errors:
-            raise ValidationError(errors)
     
     def __str__(self):
         return (

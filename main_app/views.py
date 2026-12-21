@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.conf import settings 
 from django.db import transaction
 from django.utils import timezone
+from datetime import timedelta
 from django.contrib.auth.models import User
 from .models import (
     LearningLevel,
@@ -305,12 +306,45 @@ def module_detail(request, module_id):
 
 @login_required
 def lesson_detail(request, lesson_id):
+
     lesson = get_object_or_404(
         Lesson,
         id=lesson_id,
         is_active=True
     )
 
+    # Look for an existing unfinished attempt
+    attempt = LessonAttempt.objects.filter(
+        user=request.user,
+        lesson=lesson,
+        status=LessonAttempt.Status.IN_PROGRESS
+    ).first()
+
+    # Create a new attempt if none exists
+    if attempt is None:
+
+        now = timezone.now()
+
+        attempt = LessonAttempt.objects.create(
+            user=request.user,
+            lesson=lesson,
+            status=LessonAttempt.Status.IN_PROGRESS,
+            last_activity_at=now,
+            expires_at=now + timedelta(hours=24),
+        )
+
+        # Create a state record for each lesson content block
+        content_blocks = lesson.content_blocks.all()
+
+        LessonAttemptBlockState.objects.bulk_create([
+            LessonAttemptBlockState(
+                attempt=attempt,
+                content_block=block
+            )
+            for block in content_blocks
+        ])
+
+    # Retrieve lesson content
     content_blocks = lesson.content_blocks.select_related(
         'question'
     ).prefetch_related(
@@ -322,6 +356,7 @@ def lesson_detail(request, lesson_id):
     explanation = None
 
     if request.method == 'POST':
+
         block_id = request.POST.get('block_id')
         option_id = request.POST.get('selected_option')
 
@@ -337,9 +372,71 @@ def lesson_detail(request, lesson_id):
             question=block.question
         )
 
-        feedback_block_id = block.id
+        # Find the state for this question block
+        block_state = get_object_or_404(
+            LessonAttemptBlockState,
+            attempt=attempt,
+            content_block=block
+        )
+
+        # Check the answer
         is_correct = selected_option.is_correct
+
+        # Count previous responses for this block
+        response_number = LessonResponse.objects.filter(
+            attempt=attempt,
+            content_block=block
+        ).count() + 1
+
+        # Save the learner's response
+        LessonResponse.objects.create(
+            attempt=attempt,
+            content_block=block,
+            question=block.question,
+            selected_option=selected_option,
+            is_correct=is_correct,
+            response_number=response_number,
+        )
+
+        # Update the block state
+        block_state.last_answer_correct = is_correct
+
+        if is_correct:
+
+            block_state.is_completed = True
+            block_state.needs_review = False
+            block_state.review_order = None
+
+        else:
+
+            block_state.is_completed = False
+            block_state.needs_review = True
+            block_state.review_count += 1
+
+            # Place the question at the end of the review queue
+            existing_review_orders = (
+                attempt.block_states
+                .filter(needs_review=True)
+                .exclude(content_block=block)
+                .values_list('review_order', flat=True)
+            )
+
+            highest_order = max(
+                [order for order in existing_review_orders if order is not None],
+                default=0
+            )
+
+            block_state.review_order = highest_order + 1
+
+        block_state.save()
+
+        # Update attempt activity
+        attempt.last_activity_at = timezone.now()
+        attempt.save(update_fields=['last_activity_at'])
+
+        feedback_block_id = block.id
         explanation = block.question.explanation
+        is_correct = selected_option.is_correct
 
     context = {
         'lesson': lesson,
@@ -347,6 +444,7 @@ def lesson_detail(request, lesson_id):
         'feedback_block_id': feedback_block_id,
         'is_correct': is_correct,
         'explanation': explanation,
+        'attempt': attempt,
     }
 
     return render(
