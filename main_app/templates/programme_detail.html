@@ -38,8 +38,9 @@
 
                 <p>{{ subject.description }}</p>
 
-                <a href="#" class="programme-button">
-                    Explore Subject
+                <a href="{% url 'subject_detail' subject.id %}"
+                    class="programme-button">
+                        Explore Subject
                 </a>
 
             </div>

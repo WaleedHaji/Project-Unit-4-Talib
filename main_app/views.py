@@ -226,3 +226,29 @@ def programme_detail(request, programme_id):
         'programme_detail.html',
         context
     )
+
+
+
+
+@login_required
+def subject_detail(request, subject_id):
+    subject = get_object_or_404(
+        Subject,
+        id=subject_id,
+        is_active=True
+    )
+
+    modules = subject.modules.filter(
+        is_active=True
+    ).order_by('sequence')
+
+    context = {
+        'subject': subject,
+        'modules': modules,
+    }
+
+    return render(
+        request,
+        'subject_detail.html',
+        context
+    )

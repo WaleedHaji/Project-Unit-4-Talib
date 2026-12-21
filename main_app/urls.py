@@ -13,5 +13,6 @@ urlpatterns = [
     path('email-verification-required/', views.email_verification_required, name='email_verification_required'),
     path('learning-levels/', views.learning_levels, name = 'learning_levels'),
     path('programmes/<int:programme_id>/', views.programme_detail , name='programme_detail'),
+    path('subjects/<int:subject_id>/', views.subject_detail, name='subject_detail'),
 
 ]

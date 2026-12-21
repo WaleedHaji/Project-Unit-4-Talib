@@ -1,0 +1,63 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ subject.name }}{% endblock %}
+
+{% block content %}
+
+<section class="dashboard-header">
+
+    <p class="dashboard-label">
+        {{ subject.programme.name }}
+    </p>
+
+    <h1>{{ subject.name }}</h1>
+
+    <p>{{ subject.description }}</p>
+
+</section>
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Learning Modules</h2>
+        <p>Work through the modules in the order shown below.</p>
+    </div>
+
+    <div class="programme-grid">
+
+        {% for module in modules %}
+
+            <div class="programme-card">
+
+                <span class="programme-level">
+                    Module {{ module.sequence }}
+                </span>
+
+                <h3>{{ module.name }}</h3>
+
+                <p>{{ module.description }}</p>
+
+                <a href="#" class="programme-button">
+                    Explore Module
+                </a>
+
+            </div>
+
+        {% empty %}
+
+            <p>No modules are currently available.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+<a href="{% url 'programme_detail' subject.programme.id %}"
+   class="programme-button"
+   style="display: inline-block;">
+    Back to Programme
+</a>
+
+{% endblock %}
