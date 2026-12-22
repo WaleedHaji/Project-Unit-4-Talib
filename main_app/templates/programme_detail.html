@@ -38,10 +38,32 @@
 
                 <p>{{ subject.description }}</p>
 
-                <a href="{% url 'subject_detail' subject.id %}"
+                {% if subject.is_unlocked %}
+
+                    {% if subject.is_completed %}
+                        <p class="lesson-status completed-status">Completed</p>
+                    {% else %}
+                        <p class="lesson-status progress-status">Available</p>
+                    {% endif %}
+
+                    <a href="{% url 'subject_detail' subject.id %}"
                     class="programme-button">
-                        Explore Subject
-                </a>
+                        {% if subject.is_completed %}
+                            Review Subject
+                        {% else %}
+                            Explore Subject
+                        {% endif %}
+                    </a>
+
+                {% else %}
+
+                    <p class="lesson-status">Locked</p>
+
+                    <button class="programme-button locked-button" disabled>
+                        Complete Previous Subject First
+                    </button>
+
+                {% endif %}
 
             </div>
 

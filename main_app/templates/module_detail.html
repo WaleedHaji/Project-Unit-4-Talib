@@ -28,6 +28,7 @@
 
         {% for lesson in lessons %}
 
+
             <div class="programme-card">
 
                 <span class="programme-level">
@@ -38,10 +39,58 @@
 
                 <p>{{ lesson.description }}</p>
 
-                <a href="{% url 'lesson_detail' lesson.id %}"
+                {% if lesson.latest_attempt %}
+
+                    {% if lesson.latest_attempt.status == 'COMPLETED' %}
+
+                        <p class="lesson-status completed-status">
+                            Completed
+                        </p>
+
+                    {% elif lesson.latest_attempt.status == 'IN_PROGRESS' %}
+
+                        <p class="lesson-status progress-status">
+                            In Progress
+                        </p>
+
+                    {% else %}
+
+                        <p class="lesson-status">
+                            Not Started
+                        </p>
+
+                    {% endif %}
+
+                {% else %}
+
+                    <p class="lesson-status">
+                        Not Started
+                    </p>
+
+                {% endif %}
+
+                {% if lesson.is_unlocked %}
+
+                    <a href="{% url 'lesson_detail' lesson.id %}"
                     class="programme-button">
-                      Start Lesson
-                </a>
+
+                        {% if lesson.latest_attempt.status == 'COMPLETED' %}
+                            Review Lesson
+                        {% elif lesson.latest_attempt %}
+                            Continue Lesson
+                        {% else %}
+                            Start Lesson
+                        {% endif %}
+
+                    </a>
+
+                {% else %}
+
+                    <button class="programme-button locked-button" disabled>
+                        <span>Locked</span>
+                    </button>
+
+                {% endif %}
 
             </div>
 

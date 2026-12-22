@@ -38,16 +38,114 @@
 
                 <p>{{ module.description }}</p>
 
-                <a href="{% url 'module_detail' module.id %}"
+                {% if module.is_completed %}
+
+                    <p class="lesson-status completed-status">
+                        Completed
+                    </p>
+
+                {% elif module.is_unlocked %}
+
+                    <p class="lesson-status progress-status">
+                        Available
+                    </p>
+
+                {% else %}
+
+                    <p class="lesson-status">
+                        Locked
+                    </p>
+
+                {% endif %}
+
+
+                {% if module.is_unlocked %}
+
+                    <a href="{% url 'module_detail' module.id %}"
                     class="programme-button">
-                        Explore Module
-                </a>
+
+                        {% if module.is_completed %}
+                            Review Module
+                        {% else %}
+                            Explore Module
+                        {% endif %}
+
+                    </a>
+
+                {% else %}
+
+                    <button class="programme-button locked-button" disabled>
+                        Locked
+                    </button>
+
+                {% endif %}
 
             </div>
 
         {% empty %}
 
             <p>No modules are currently available.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Subject Assessments</h2>
+        <p>Test your understanding of this subject.</p>
+    </div>
+
+    <div class="programme-grid">
+
+        {% for assessment in subject_assessments %}
+
+            <div class="programme-card">
+
+                <span class="programme-level">
+                    Subject Assessment
+                </span>
+
+                <h3>{{ assessment.name }}</h3>
+
+                <p>
+                    Passing score: {{ assessment.passing_score }}%
+                </p>
+
+                {% if all_modules_completed %}
+
+                    {% if assessment.is_passed_by_user %}
+                        <p class="lesson-status completed-status">Passed</p>
+
+                        <a href="{% url 'assessment_detail' assessment.id %}" class="programme-button">
+                            Retake Assessment
+                        </a>
+                    {% else %}
+                        <p class="lesson-status progress-status">Not Passed</p>
+
+                        <a href="{% url 'assessment_detail' assessment.id %}" class="programme-button">
+                            Start Assessment
+                        </a>
+                    {% endif %}
+
+                {% else %}
+
+                    <p class="lesson-status">Locked</p>
+
+                    <button class="programme-button locked-button" disabled>
+                        Complete All Modules First
+                    </button>
+
+                {% endif %}
+
+            </div>
+
+        {% empty %}
+
+            <p>No subject assessments are currently available.</p>
 
         {% endfor %}
 

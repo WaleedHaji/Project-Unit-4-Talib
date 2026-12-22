@@ -220,6 +220,7 @@ def learning_levels(request):
 
 
 
+
 @login_required
 def programme_detail(request, programme_id):
     programme = get_object_or_404(
@@ -231,6 +232,98 @@ def programme_detail(request, programme_id):
     subjects = programme.subjects.filter(
         is_active=True
     ).order_by('sequence')
+
+    # Retrieve the learner's completed lessons
+    completed_lesson_ids = set(
+        LessonAttempt.objects.filter(
+            user=request.user,
+            status=LessonAttempt.Status.COMPLETED,
+            lesson__module__subject__programme=programme
+        ).values_list(
+            'lesson_id',
+            flat=True
+        )
+    )
+
+    # Retrieve module assessments passed by the learner
+    passed_module_assessment_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            assessment__module__subject__programme=programme
+        ).values_list(
+            'assessment_id',
+            flat=True
+        )
+    )
+
+    # Retrieve subject assessments passed by the learner
+    passed_subject_assessment_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            assessment__subject__programme=programme
+        ).values_list(
+            'assessment_id',
+            flat=True
+        )
+    )
+
+    previous_subject_completed = True
+
+    for subject in subjects:
+
+        subject_modules = subject.modules.filter(
+            is_active=True
+        )
+
+        all_modules_completed = True
+
+        for module in subject_modules:
+
+            module_lessons = module.lessons.filter(
+                is_active=True
+            )
+
+            lessons_completed = all(
+                lesson.id in completed_lesson_ids
+                for lesson in module_lessons
+            )
+
+            module_assessments = module.assessments.filter(
+                is_active=True,
+                purpose='STANDARD'
+            )
+
+            assessments_passed = all(
+                assessment.id in passed_module_assessment_ids
+                for assessment in module_assessments
+            )
+
+            if not (lessons_completed and assessments_passed):
+                all_modules_completed = False
+                break
+
+        # Check the subject assessment
+        subject_assessments = subject.assessments.filter(
+            is_active=True,
+            purpose='STANDARD'
+        )
+
+        subject_assessment_passed = all(
+            assessment.id in passed_subject_assessment_ids
+            for assessment in subject_assessments
+        )
+
+        subject.is_unlocked = previous_subject_completed
+
+        subject.is_completed = (
+            all_modules_completed and subject_assessment_passed
+        )
+
+        previous_subject_completed = subject.is_completed
 
     context = {
         'programme': programme,
@@ -246,6 +339,8 @@ def programme_detail(request, programme_id):
 
 
 
+
+
 @login_required
 def subject_detail(request, subject_id):
     subject = get_object_or_404(
@@ -254,13 +349,183 @@ def subject_detail(request, subject_id):
         is_active=True
     )
 
+    # Find the previous active subject in this programme
+    previous_subject = Subject.objects.filter(
+        programme=subject.programme,
+        sequence__lt=subject.sequence,
+        is_active=True
+    ).order_by('-sequence').first()
+
+    if previous_subject:
+
+        # Check whether all modules in the previous subject are completed
+        previous_modules = previous_subject.modules.filter(
+            is_active=True
+        )
+
+        previous_subject_completed = True
+
+        for module in previous_modules:
+
+            module_lessons = module.lessons.filter(
+                is_active=True
+            )
+
+            completed_lesson_count = LessonAttempt.objects.filter(
+                user=request.user,
+                lesson__in=module_lessons,
+                status=LessonAttempt.Status.COMPLETED
+            ).values('lesson_id').distinct().count()
+
+            all_lessons_completed = (
+                completed_lesson_count == module_lessons.count()
+            )
+
+            module_assessments = module.assessments.filter(
+                is_active=True,
+                purpose='STANDARD'
+            )
+
+            passed_assessment_count = AssessmentAttempt.objects.filter(
+                user=request.user,
+                assessment__in=module_assessments,
+                status='SUBMITTED',
+                is_passed=True
+            ).values('assessment_id').distinct().count()
+
+            all_assessments_passed = (
+                passed_assessment_count == module_assessments.count()
+            )
+
+            if not (all_lessons_completed and all_assessments_passed):
+                previous_subject_completed = False
+                break
+
+        # Check whether the previous subject assessment has been passed
+        previous_subject_assessments = previous_subject.assessments.filter(
+            is_active=True,
+            purpose='STANDARD'
+        )
+
+        passed_subject_assessment_count = AssessmentAttempt.objects.filter(
+            user=request.user,
+            assessment__in=previous_subject_assessments,
+            status='SUBMITTED',
+            is_passed=True
+        ).values('assessment_id').distinct().count()
+
+        all_subject_assessments_passed = (
+            passed_subject_assessment_count == previous_subject_assessments.count()
+        )
+
+        previous_subject_completed = (
+            previous_subject_completed and all_subject_assessments_passed
+        )
+
+        if not previous_subject_completed:
+            return redirect(
+                'programme_detail',
+                programme_id=subject.programme.id
+            )
+
     modules = subject.modules.filter(
         is_active=True
     ).order_by('sequence')
 
+    # Retrieve active standard assessments belonging to this subject
+    subject_assessments = subject.assessments.filter(
+        is_active=True,
+        purpose='STANDARD'
+)
+
+    # Retrieve the learner's completed lesson attempts
+    completed_lesson_ids = set(
+        LessonAttempt.objects.filter(
+            user=request.user,
+            status=LessonAttempt.Status.COMPLETED,
+            lesson__module__subject=subject
+        ).values_list(
+            'lesson_id',
+            flat=True
+        )
+    )
+
+    # Retrieve assessments passed by the learner
+    passed_assessment_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            assessment__module__subject=subject
+        ).values_list(
+            'assessment_id',
+            flat=True
+        )
+    )
+
+    # Retrieve subject assessments passed by the learner
+    passed_subject_assessment_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            assessment__subject=subject
+        ).values_list(
+            'assessment_id',
+            flat=True
+        )
+    )
+
+    # Identify which subject assessments have been passed
+    for assessment in subject_assessments:
+        assessment.is_passed_by_user = (
+            assessment.id in passed_subject_assessment_ids
+        )
+
+    # Determine which modules are unlocked
+    previous_module_completed = True
+
+    for module in modules:
+
+        module_lessons = module.lessons.filter(
+            is_active=True
+        )
+
+        all_lessons_completed = all(
+            lesson.id in completed_lesson_ids
+            for lesson in module_lessons
+        )
+
+        module_assessments = module.assessments.filter(
+            is_active=True,
+            purpose='STANDARD'
+        )
+
+        assessment_passed = all(
+            assessment.id in passed_assessment_ids
+            for assessment in module_assessments
+        )
+
+        module.is_unlocked = previous_module_completed
+
+        module.is_completed = (
+            all_lessons_completed and assessment_passed
+        )
+
+        previous_module_completed = module.is_completed
+
+
+    # Check whether all active modules in this subject are completed
+    all_modules_completed = all(
+        module.is_completed
+        for module in modules
+    )
+
     context = {
         'subject': subject,
         'modules': modules,
+        'subject_assessments': subject_assessments,
+        'all_modules_completed': all_modules_completed,
     }
 
     return render(
@@ -268,6 +533,8 @@ def subject_detail(request, subject_id):
         'subject_detail.html',
         context
     )
+
+
 
 
 
@@ -279,6 +546,51 @@ def module_detail(request, module_id):
         is_active=True
     )
 
+    # Check whether the previous module has been completed
+    previous_module = Module.objects.filter(
+        subject=module.subject,
+        sequence__lt=module.sequence,
+        is_active=True
+    ).order_by('-sequence').first()
+
+    if previous_module:
+
+        previous_lessons = previous_module.lessons.filter(
+            is_active=True
+        )
+
+        completed_lesson_count = LessonAttempt.objects.filter(
+            user=request.user,
+            lesson__in=previous_lessons,
+            status=LessonAttempt.Status.COMPLETED
+        ).values('lesson_id').distinct().count()
+
+        all_lessons_completed = (
+            completed_lesson_count == previous_lessons.count()
+        )
+
+        previous_assessments = previous_module.assessments.filter(
+            is_active=True,
+            purpose='STANDARD'
+        )
+
+        passed_assessment_count = AssessmentAttempt.objects.filter(
+            user=request.user,
+            assessment__in=previous_assessments,
+            status='SUBMITTED',
+            is_passed=True
+        ).values('assessment_id').distinct().count()
+
+        all_assessments_passed = (
+            passed_assessment_count == previous_assessments.count()
+        )
+
+        if not (all_lessons_completed and all_assessments_passed):
+            return redirect(
+                'subject_detail',
+                subject_id=module.subject.id
+            )
+
     lessons = module.lessons.filter(
         is_active=True
     ).order_by('sequence')
@@ -288,10 +600,37 @@ def module_detail(request, module_id):
         purpose='STANDARD'
     )
 
+    # Retrieve the learner's lesson attempts
+    lesson_attempts = LessonAttempt.objects.filter(
+        user=request.user,
+        lesson__module=module
+    ).order_by('-started_at')
+
+    # Keep only the latest attempt for each lesson
+    latest_attempts = {}
+
+    for attempt in lesson_attempts:
+        if attempt.lesson_id not in latest_attempts:
+            latest_attempts[attempt.lesson_id] = attempt
+
+    # Attach attempts and determine lesson availability
+    previous_lesson_completed = True
+
+    for lesson in lessons:
+        lesson.latest_attempt = latest_attempts.get(lesson.id)
+
+        lesson.is_unlocked = previous_lesson_completed
+
+        previous_lesson_completed = (
+            lesson.latest_attempt is not None
+            and lesson.latest_attempt.status == LessonAttempt.Status.COMPLETED
+        )
+
     context = {
         'module': module,
         'lessons': lessons,
         'assessments': assessments,
+        'latest_attempts': latest_attempts,
     }
 
     return render(
@@ -299,6 +638,7 @@ def module_detail(request, module_id):
         'module_detail.html',
         context
     )
+
 
 
 
@@ -312,6 +652,27 @@ def lesson_detail(request, lesson_id):
         id=lesson_id,
         is_active=True
     )
+
+    # Check whether the previous lesson has been completed
+    previous_lesson = Lesson.objects.filter(
+        module=lesson.module,
+        sequence__lt=lesson.sequence,
+        is_active=True
+    ).order_by('-sequence').first()
+
+    if previous_lesson:
+
+        previous_attempt = LessonAttempt.objects.filter(
+            user=request.user,
+            lesson=previous_lesson,
+            status=LessonAttempt.Status.COMPLETED
+        ).exists()
+
+        if not previous_attempt:
+            return redirect(
+                'module_detail',
+                module_id=lesson.module.id
+            )
 
     # Look for an existing unfinished attempt
     attempt = LessonAttempt.objects.filter(
@@ -526,6 +887,57 @@ def assessment_detail(request, assessment_id):
         id=assessment_id,
         is_active=True
     )
+
+    # Restrict subject assessments until all modules are completed
+    if assessment.subject:
+
+        modules = assessment.subject.modules.filter(
+            is_active=True
+        )
+
+        all_modules_completed = True
+
+        for module in modules:
+
+            module_lessons = module.lessons.filter(
+                is_active=True
+            )
+
+            completed_lesson_count = LessonAttempt.objects.filter(
+                user=request.user,
+                lesson__in=module_lessons,
+                status=LessonAttempt.Status.COMPLETED
+            ).values('lesson_id').distinct().count()
+
+            all_lessons_completed = (
+                completed_lesson_count == module_lessons.count()
+            )
+
+            module_assessments = module.assessments.filter(
+                is_active=True,
+                purpose='STANDARD'
+            )
+
+            passed_assessment_count = AssessmentAttempt.objects.filter(
+                user=request.user,
+                assessment__in=module_assessments,
+                status='SUBMITTED',
+                is_passed=True
+            ).values('assessment_id').distinct().count()
+
+            all_assessments_passed = (
+                passed_assessment_count == module_assessments.count()
+            )
+
+            if not (all_lessons_completed and all_assessments_passed):
+                all_modules_completed = False
+                break
+
+        if not all_modules_completed:
+            return redirect(
+                'subject_detail',
+                subject_id=assessment.subject.id
+            )
 
     assessment_questions = (
         assessment.assessment_questions

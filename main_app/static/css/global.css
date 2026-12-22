@@ -330,3 +330,40 @@ body {
     color: #617267;
     line-height: 1.7;
 }
+
+
+
+/* Lesson progress status */
+
+.lesson-status {
+    display: inline-block;
+    width: fit-content;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+.completed-status {
+    background-color: #e7f5e9;
+    color: #24643a;
+}
+
+.progress-status {
+    background-color: #fff3d9;
+    color: #8a641c;
+}
+
+/* Locked lesson button */
+
+.locked-button {
+    background-color: #dfe4df;
+    color: #849087;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.locked-button:hover {
+    background-color: #dfe4df;
+}
