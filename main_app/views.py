@@ -333,27 +333,27 @@ def lesson_detail(request, lesson_id):
             expires_at=now + timedelta(hours=24),
         )
 
-        # Create a state record for each lesson content block
-        content_blocks = lesson.content_blocks.all()
 
-        LessonAttemptBlockState.objects.bulk_create([
-            LessonAttemptBlockState(
-                attempt=attempt,
-                content_block=block
-            )
-            for block in content_blocks
-        ])
+    # Ensure every content block has a state
+    # This also fixes older attempts missing block states
 
-    # Retrieve lesson content
-    content_blocks = lesson.content_blocks.select_related(
-        'question'
-    ).prefetch_related(
-        'question__answer_options'
-    ).order_by('sequence')
+    for block in lesson.content_blocks.all():
 
-    feedback_block_id = None
-    is_correct = None
-    explanation = None
+        LessonAttemptBlockState.objects.get_or_create(
+            attempt=attempt,
+            content_block=block
+        )
+
+        # Retrieve lesson content
+        content_blocks = lesson.content_blocks.select_related(
+            'question'
+        ).prefetch_related(
+            'question__answer_options'
+        ).order_by('sequence')
+
+        feedback_block_id = None
+        is_correct = None
+        explanation = None
 
     if request.method == 'POST':
 
@@ -438,6 +438,63 @@ def lesson_detail(request, lesson_id):
         explanation = block.question.explanation
         is_correct = selected_option.is_correct
 
+
+    # Retrieve all block states for this attempt
+    block_states = attempt.block_states.select_related(
+        'content_block'
+    ).order_by(
+        'content_block__sequence'
+    )
+
+    # Count required blocks
+    required_blocks = lesson.content_blocks.filter(
+        is_required=True,
+        block_type = "QUESTION"
+    ).count()
+
+    # Count completed required blocks
+    completed_blocks = block_states.filter(
+        content_block__is_required=True,
+        content_block__block_type='QUESTION',
+        is_completed=True
+    ).count()
+
+    # Calculate progress
+    progress_percentage = (
+        (completed_blocks / required_blocks) * 100
+        if required_blocks > 0 else 0
+    )
+
+    # Retrieve questions waiting for review
+    review_blocks = block_states.filter(
+        needs_review=True
+    ).select_related(
+        'content_block',
+        'content_block__question'
+    ).prefetch_related(
+        'content_block__question__answer_options'
+    ).order_by(
+        'review_order'
+    )
+
+    # Check whether all required questions have been attempted
+    attempted_blocks = block_states.filter(
+        content_block__is_required=True,
+        content_block__block_type='QUESTION',
+        last_answer_correct__isnull=False
+    ).count()
+
+    if attempted_blocks == required_blocks and review_blocks.exists():
+        attempt.current_phase = LessonAttempt.Phase.REVIEW
+        attempt.save(update_fields=['current_phase'])
+
+    elif attempted_blocks == required_blocks and not review_blocks.exists():
+        attempt.status = LessonAttempt.Status.COMPLETED
+        attempt.completed_at = timezone.now()
+        attempt.save(update_fields=['status', 'completed_at'])   
+
+
+
     context = {
         'lesson': lesson,
         'content_blocks': content_blocks,
@@ -445,6 +502,11 @@ def lesson_detail(request, lesson_id):
         'is_correct': is_correct,
         'explanation': explanation,
         'attempt': attempt,
+        'block_states': block_states,
+        'required_blocks': required_blocks,
+        'completed_blocks': completed_blocks,
+        'progress_percentage': round(progress_percentage),
+        'review_blocks': review_blocks,
     }
 
     return render(
