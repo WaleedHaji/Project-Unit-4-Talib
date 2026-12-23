@@ -100,6 +100,22 @@ def dashboard(request):
         'sequence'
     )
 
+    # Store the IDs of programmes the learner can access
+    unlocked_programme_ids = set()
+
+    # Find the learner's passed promotion assessments
+    passed_promotion_programme_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            assessment__purpose='PROMOTION'
+        ).values_list(
+            'assessment__programme_id',
+            flat=True
+        )
+    )
+
     latest_attempts = AssessmentAttempt.objects.filter(
         user=request.user,
         status='SUBMITTED'
@@ -233,6 +249,23 @@ def programme_detail(request, programme_id):
         is_active=True
     ).order_by('sequence')
 
+    # Retrieve the active programme promotion assessment
+    programme_assessment = programme.assessments.filter(
+        is_active=True,
+        purpose='PROMOTION'
+    ).first()
+
+    # Check whether the learner has passed the promotion assessment
+    programme_assessment_passed = False
+
+    if programme_assessment:
+        programme_assessment_passed = AssessmentAttempt.objects.filter(
+            user=request.user,
+            assessment=programme_assessment,
+            status='SUBMITTED',
+            is_passed=True
+        ).exists()
+
     # Retrieve the learner's completed lessons
     completed_lesson_ids = set(
         LessonAttempt.objects.filter(
@@ -325,9 +358,18 @@ def programme_detail(request, programme_id):
 
         previous_subject_completed = subject.is_completed
 
+    # Check whether all subjects in the programme are completed
+    all_subjects_completed = all(
+        subject.is_completed
+        for subject in subjects
+    )
+
     context = {
         'programme': programme,
         'subjects': subjects,
+        'programme_assessment': programme_assessment,
+        'all_subjects_completed': all_subjects_completed,
+        'programme_assessment_passed': programme_assessment_passed,
     }
 
     return render(
@@ -653,6 +695,51 @@ def lesson_detail(request, lesson_id):
         is_active=True
     )
 
+    # Check whether the previous module has been completed
+    previous_module = Module.objects.filter(
+        subject=lesson.module.subject,
+        sequence__lt=lesson.module.sequence,
+        is_active=True
+    ).order_by('-sequence').first()
+
+    if previous_module:
+
+        previous_lessons = previous_module.lessons.filter(
+            is_active=True
+        )
+
+        completed_lesson_count = LessonAttempt.objects.filter(
+            user=request.user,
+            lesson__in=previous_lessons,
+            status=LessonAttempt.Status.COMPLETED
+        ).values('lesson_id').distinct().count()
+
+        all_lessons_completed = (
+            completed_lesson_count == previous_lessons.count()
+        )
+
+        previous_assessments = previous_module.assessments.filter(
+            is_active=True,
+            purpose='STANDARD'
+        )
+
+        passed_assessment_count = AssessmentAttempt.objects.filter(
+            user=request.user,
+            assessment__in=previous_assessments,
+            status='SUBMITTED',
+            is_passed=True
+        ).values('assessment_id').distinct().count()
+
+        all_assessments_passed = (
+            passed_assessment_count == previous_assessments.count()
+        )
+
+        if not (all_lessons_completed and all_assessments_passed):
+            return redirect(
+                'subject_detail',
+                subject_id=lesson.module.subject.id
+            )
+
     # Check whether the previous lesson has been completed
     previous_lesson = Lesson.objects.filter(
         module=lesson.module,
@@ -937,6 +1024,78 @@ def assessment_detail(request, assessment_id):
             return redirect(
                 'subject_detail',
                 subject_id=assessment.subject.id
+            )
+
+    # Restrict programme promotion assessments until all subjects are completed
+    if assessment.programme and assessment.purpose == 'PROMOTION':
+
+        subjects = assessment.programme.subjects.filter(
+            is_active=True
+        )
+
+        all_subjects_completed = True
+
+        for subject in subjects:
+
+            subject_modules = subject.modules.filter(
+                is_active=True
+            )
+
+            for module in subject_modules:
+
+                module_lessons = module.lessons.filter(
+                    is_active=True
+                )
+
+                completed_lesson_count = LessonAttempt.objects.filter(
+                    user=request.user,
+                    lesson__in=module_lessons,
+                    status=LessonAttempt.Status.COMPLETED
+                ).values('lesson_id').distinct().count()
+
+                if completed_lesson_count != module_lessons.count():
+                    all_subjects_completed = False
+                    break
+
+                module_assessments = module.assessments.filter(
+                    is_active=True,
+                    purpose='STANDARD'
+                )
+
+                passed_module_assessment_count = AssessmentAttempt.objects.filter(
+                    user=request.user,
+                    assessment__in=module_assessments,
+                    status='SUBMITTED',
+                    is_passed=True
+                ).values('assessment_id').distinct().count()
+
+                if passed_module_assessment_count != module_assessments.count():
+                    all_subjects_completed = False
+                    break
+
+            if not all_subjects_completed:
+                break
+
+            subject_assessments = subject.assessments.filter(
+                is_active=True,
+                purpose='STANDARD'
+            )
+
+            passed_subject_assessment_count = AssessmentAttempt.objects.filter(
+                user=request.user,
+                assessment__in=subject_assessments,
+                status='SUBMITTED',
+                is_passed=True
+            ).values('assessment_id').distinct().count()
+
+            if passed_subject_assessment_count != subject_assessments.count():
+                all_subjects_completed = False
+                break
+
+        if not all_subjects_completed:
+            return redirect(
+                'programme_detail',
+                programme_id=assessment.programme.id
             )
 
     assessment_questions = (

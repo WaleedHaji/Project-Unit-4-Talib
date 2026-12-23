@@ -77,6 +77,75 @@
 
 </section>
 
+{% if programme_assessment %}
+
+<section class="dashboard-section">
+
+    <div class="section-heading">
+        <h2>Programme Promotion Assessment</h2>
+        <p>Test your overall understanding of this programme.</p>
+    </div>
+
+    <div class="programme-grid">
+
+        <div class="programme-card">
+
+            <span class="programme-level">
+                Promotion Assessment
+            </span>
+
+            <h3>{{ programme_assessment.name }}</h3>
+
+            <p>
+                Passing score: {{ programme_assessment.passing_score }}%
+            </p>
+
+            {% if all_subjects_completed %}
+
+                {% if programme_assessment_passed %}
+
+                    <p class="lesson-status completed-status">
+                        Passed
+                    </p>
+
+                    <a href="{% url 'assessment_detail' programme_assessment.id %}"
+                    class="programme-button">
+                        Retake Assessment
+                    </a>
+
+                {% else %}
+
+                    <p class="lesson-status progress-status">
+                        Available
+                    </p>
+
+                    <a href="{% url 'assessment_detail' programme_assessment.id %}"
+                    class="programme-button">
+                        Start Assessment
+                    </a>
+
+                {% endif %}
+
+            {% else %}
+
+                <p class="lesson-status">
+                    Locked
+                </p>
+
+                <button class="programme-button locked-button" disabled>
+                    Complete All Subjects First
+                </button>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endif %}
+
 <a href="{% url 'dashboard' %}" class="programme-button"
    style="display: inline-block;">
     Back to Dashboard
