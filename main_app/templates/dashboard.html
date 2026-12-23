@@ -5,6 +5,17 @@
 
 {% block content %}
 
+{% if messages %}
+    <div class="toast-container">
+        {% for message in messages %}
+            <div class="toast toast-{{ message.tags }}">
+                <span class="toast-icon">✓</span>
+                <span>{{ message }}</span>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
 <section class="dashboard-header">
     <div>
         <p class="dashboard-label">MY LEARNING SPACE</p>
@@ -42,10 +53,24 @@
                     </span>
                 </div>
 
-                <a href="{% url 'programme_detail' programme.id %}"
-                    class="programme-button">
-                        Explore Programme
-                </a>
+                    {% if programme.id in unlocked_programme_ids %}
+
+                        <a href="{% url 'programme_detail' programme.id %}"
+                        class="programme-button">
+                            Explore Programme
+                        </a>
+
+                    {% else %}
+
+                        <p class="lesson-status">
+                            Locked
+                        </p>
+
+                        <button class="programme-button locked-button" disabled>
+                            Complete Prerequisite Programme First
+                        </button>
+
+                    {% endif %}
 
             </div>
 
@@ -101,5 +126,27 @@
     </a>
 
 </section>
+
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const toasts = document.querySelectorAll('.toast');
+
+        toasts.forEach(function (toast) {
+            setTimeout(function () {
+                toast.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(30px)';
+
+                setTimeout(function () {
+                    toast.remove();
+                }, 500);
+
+            }, 4000);
+        });
+    });
+</script>
+{% endblock %}
 
 {% endblock %}

@@ -1,4 +1,5 @@
 from django.contrib.auth import login
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.shortcuts import redirect, render, get_object_or_404
@@ -7,7 +8,7 @@ from django.core.mail import EmailMessage
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.urls import reverse
 from django.conf import settings 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from datetime import timedelta
 from django.contrib.auth.models import User
@@ -116,6 +117,46 @@ def dashboard(request):
         )
     )
 
+    passed_placement_programme_ids = set(
+        AssessmentAttempt.objects.filter(
+            user=request.user,
+            status='SUBMITTED',
+            is_passed=True,
+            attempt_type='PLACEMENT',
+            assessment__purpose='PLACEMENT'
+        ).values_list(
+            'assessment__programme_id',
+            flat=True
+        )
+    )
+
+    # Check each programme's access requirements
+    for programme in programmes:
+
+        # Find the programmes required before accessing this programme
+        prerequisites = programme.prerequisites.all()
+
+        # Programmes without prerequisites are available by default
+        if not prerequisites.exists():
+            unlocked_programme_ids.add(programme.id)
+            continue
+
+        # Check whether every prerequisite has been completed
+        all_prerequisites_passed = True
+
+        for prerequisite in prerequisites:
+
+            if (
+                prerequisite.prerequisite_programme_id not in passed_promotion_programme_ids
+                and programme.id not in passed_placement_programme_ids
+            ):
+                all_prerequisites_passed = False
+                break
+
+        if all_prerequisites_passed:
+            unlocked_programme_ids.add(programme.id)
+
+
     latest_attempts = AssessmentAttempt.objects.filter(
         user=request.user,
         status='SUBMITTED'
@@ -131,6 +172,7 @@ def dashboard(request):
     context = {
         'programmes': programmes,
         'latest_attempts': latest_attempts,
+        'unlocked_programme_ids': unlocked_programme_ids,
     }
 
     return render(
@@ -160,10 +202,17 @@ def verify_email(request, token):
         profile.email_verified = True
         profile.save()
 
+        login(request, user)
+
+        messages.success(
+            request,
+            'Your email has been successfully verified. Welcome to your learning journey!'
+        )
+
         profile.refresh_from_db()
         print("EMAIL VERIFIED AFTER SAVING:", profile.email_verified)
 
-        return render(request, 'email_verified.html')
+        return redirect('post_verification_redirect')
 
     except SignatureExpired:
         print("ERROR: TOKEN EXPIRED")
@@ -175,6 +224,28 @@ def verify_email(request, token):
         print("ERROR: USER DOES NOT EXIST")
 
     return render(request, 'email_verification_failed.html')
+
+
+
+@login_required
+def post_verification_redirect(request):
+    profile = request.user.profile
+
+    if profile.starting_level == 'INTERMEDIATE':
+
+        placement_assessment = Assessment.objects.filter(
+            purpose='PLACEMENT',
+            programme__learning_level__name='Talib (Intermediate)',
+            is_active=True
+        ).first()
+
+        if placement_assessment:
+            return redirect(
+                'assessment_detail',
+                assessment_id=placement_assessment.id
+            )
+
+    return redirect('dashboard')
 
 
 
@@ -244,6 +315,44 @@ def programme_detail(request, programme_id):
         id=programme_id,
         is_active=True
     )
+
+    # Check whether the learner has access to this programme
+    prerequisites = programme.prerequisites.all()
+
+    if prerequisites.exists():
+
+        passed_promotion_programme_ids = set(
+            AssessmentAttempt.objects.filter(
+                user=request.user,
+                status='SUBMITTED',
+                is_passed=True,
+                assessment__purpose='PROMOTION'
+            ).values_list(
+                'assessment__programme_id',
+                flat=True
+            )
+        )
+
+        passed_placement_programme_ids = set(
+            AssessmentAttempt.objects.filter(
+                user=request.user,
+                status='SUBMITTED',
+                is_passed=True,
+                attempt_type='PLACEMENT',
+                assessment__purpose='PLACEMENT'
+            ).values_list(
+                'assessment__programme_id',
+                flat=True
+            )
+        )
+
+        all_prerequisites_passed = all(
+            prerequisite.prerequisite_programme_id in passed_promotion_programme_ids
+            for prerequisite in prerequisites
+        ) or programme.id in passed_placement_programme_ids
+
+        if not all_prerequisites_passed:
+            return redirect('dashboard')
 
     subjects = programme.subjects.filter(
         is_active=True
@@ -975,6 +1084,23 @@ def assessment_detail(request, assessment_id):
         is_active=True
     )
 
+    # Restrict placement assessments to learners who selected Intermediate
+    if assessment.purpose == 'PLACEMENT':
+
+        if request.user.profile.starting_level != 'INTERMEDIATE':
+            return redirect('dashboard')
+
+        # Check whether the learner has already attempted this assessment
+        existing_placement_attempt = AssessmentAttempt.objects.filter(
+            user=request.user,
+            assessment=assessment,
+            attempt_type='PLACEMENT',
+            status='SUBMITTED'
+        ).exists()
+
+        if existing_placement_attempt:
+            return redirect('dashboard')
+
     # Restrict subject assessments until all modules are completed
     if assessment.subject:
 
@@ -1165,36 +1291,62 @@ def assessment_detail(request, assessment_id):
         is_passed = percentage >= assessment.passing_score
 
         # Save the attempt and its answers together
-        with transaction.atomic():
+        try:
+            with transaction.atomic():
 
-            attempt_number = (
-                AssessmentAttempt.objects.filter(
+                attempt_type = (
+                    'PLACEMENT'
+                    if assessment.purpose == 'PLACEMENT'
+                    else 'REGULAR'
+                )
+
+                # Check again immediately before saving
+                if attempt_type == 'PLACEMENT':
+                    existing_attempt = AssessmentAttempt.objects.filter(
+                        user=request.user,
+                        assessment=assessment,
+                        attempt_type='PLACEMENT',
+                        status='SUBMITTED'
+                    ).exists()
+
+                    if existing_attempt:
+                        return redirect('dashboard')
+
+                attempt_number = (
+                    AssessmentAttempt.objects.filter(
+                        user=request.user,
+                        assessment=assessment,
+                        attempt_type=attempt_type
+                    ).count() + 1
+                )
+
+                attempt = AssessmentAttempt.objects.create(
                     user=request.user,
                     assessment=assessment,
-                    attempt_type='REGULAR'
-                ).count() + 1
-            )
-
-            attempt = AssessmentAttempt.objects.create(
-                user=request.user,
-                assessment=assessment,
-                attempt_type='REGULAR',
-                attempt_number=attempt_number,
-                status='SUBMITTED',
-                score=percentage,
-                is_passed=is_passed,
-                submitted_at=timezone.now(),
-            )
-
-            for response in responses_to_save:
-
-                AssessmentResponse.objects.create(
-                    attempt=attempt,
-                    question=response['question'],
-                    selected_option=response['selected_option'],
-                    is_correct=response['is_correct'],
-                    points_awarded=response['points_awarded'],
+                    attempt_type=attempt_type,
+                    attempt_number=attempt_number,
+                    status='SUBMITTED',
+                    score=percentage,
+                    is_passed=is_passed,
+                    submitted_at=timezone.now(),
                 )
+
+                for response in responses_to_save:
+
+                    AssessmentResponse.objects.create(
+                        attempt=attempt,
+                        question=response['question'],
+                        selected_option=response['selected_option'],
+                        is_correct=response['is_correct'],
+                        points_awarded=response['points_awarded'],
+                    )
+
+        except IntegrityError:
+
+            if assessment.purpose == 'PLACEMENT':
+                return redirect('dashboard')
+
+            raise
 
         result = {
             'earned_points': earned_points,
@@ -1203,6 +1355,18 @@ def assessment_detail(request, assessment_id):
             'is_passed': is_passed,
             'question_results': question_results,
         }
+
+
+        # Route learners after completing the placement assessment
+        if assessment.purpose == 'PLACEMENT':
+
+            if is_passed:
+                return redirect(
+                    'programme_detail',
+                    programme_id=assessment.programme.id
+                )
+
+            return redirect('dashboard')
 
     context = {
         'assessment': assessment,

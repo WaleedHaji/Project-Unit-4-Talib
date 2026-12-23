@@ -84,6 +84,18 @@ class Profile(models.Model):
 
     is_complete = models.BooleanField(default=False)
 
+    STARTING_LEVEL_CHOICES = [
+        ('BEGINNER', 'Beginner'),
+        ('INTERMEDIATE', 'Intermediate'),
+    ]
+
+    starting_level = models.CharField(
+        max_length=20,
+        choices=STARTING_LEVEL_CHOICES,
+        blank=True,
+        null=True
+    )
+
     def __str__(self):
         return self.user.username
 

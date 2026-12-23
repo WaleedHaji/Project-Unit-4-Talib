@@ -9,10 +9,17 @@ class ProfileForm(forms.ModelForm):
     first_name = forms.CharField(max_length=30, required=True)
     last_name = forms.CharField(max_length=30, required=True)
     email = forms.EmailField(required=True)
+    starting_level = forms.ChoiceField(
+        choices=[
+            ('', 'Select your starting level'),
+        ] + Profile.STARTING_LEVEL_CHOICES,
+        required=True,
+        label='Choose your starting level'
+    )
 
     class Meta:
         model = Profile
-        fields = ['gender','birth_date','country','profile_picture']
+        fields = ['gender','birth_date','country','profile_picture','starting_level',]
 
         widgets = {
         'birth_date': forms.SelectDateWidget(
